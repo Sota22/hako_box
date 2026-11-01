@@ -1,0 +1,8 @@
+# カードデータは公式サイトの個人使用の範囲に留めるため、公開リポジトリには入れない
+raw/
+*.db
+*.jsonl
+ids.json
+list_*.json
+run.log
+__pycache__/
