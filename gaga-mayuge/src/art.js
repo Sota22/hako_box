@@ -21,11 +21,24 @@ function gagaArt({ brow = true, sailor = false, happy = false } = {}) {
   ${brow ? `<g fill="${C.brow}"><path d="M-62-36Q-46-56-26-54Q-20-48-28-43Q-44-40-56-30Q-64-29-62-36Z"/><path d="M62-36Q46-56 26-54Q20-48 28-43Q44-40 56-30Q64-29 62-36Z"/></g>` : ''}</g>`;
 }
 // ペン太。lost のときは眉毛でくすぐられて笑い泣き
-function pentaArt(lost) {
+function pentaArt(lost, up = false) {
+  const wing = up ? 'M-38-6Q-66-22-72-50Q-54-46-32-24ZM38-6Q66-22 72-50Q54-46 32-24Z' : 'M-44 0Q-62 14-52 32Q-44 28-40 18ZM44 0Q62 14 52 32Q44 28 40 18Z';
   return `<ellipse cy="6" rx="44" ry="50" fill="#33475f"/><ellipse cy="16" rx="31" ry="37" fill="#f6f4ee"/><path d="M-34-10Q-32-34-10-26Q0-20 10-26Q32-34 34-10Q30 12 0 12Q-30 12-34-10Z" fill="#f6f4ee"/>
   ${lost ? `<g fill="none" stroke="${C.ink}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M-20-14L-10-9L-20-4M20-14L10-9L20-4"/></g><g fill="#5fb4dc"><path d="M-27-4q-8 10-2 14q7 0 2-14zM27-4q8 10 2 14q-7 0-2-14z"/></g><path d="M-9 0L9 0L0 -8Z" fill="#e8923a"/><path d="M-9 2L9 2L0 14Z" fill="#cf7526"/>`
     : `<g fill="${C.ink}"><circle cx="-14" cy="-10" r="4.5"/><circle cx="14" cy="-10" r="4.5"/></g><path d="M-9-2L9-2L0 9Z" fill="#e8923a"/>`}
-  <g fill="#e8923a"><ellipse cx="-17" cy="56" rx="14" ry="7"/><ellipse cx="17" cy="56" rx="14" ry="7"/></g><path d="M-44 0Q-62 14-52 32Q-44 28-40 18ZM44 0Q62 14 52 32Q44 28 40 18Z" fill="#33475f"/>`;
+  <g fill="#e8923a"><ellipse cx="-17" cy="56" rx="14" ry="7"/><ellipse cx="17" cy="56" rx="14" ry="7"/></g><path d="${wing}" fill="#33475f"/>`;
+}
+// クリアした瞬間の大写し。両側から伸びた眉毛が、ペン太の脇をくすぐる
+function tickleArt() {
+  const brow = x => {
+    const d = `M${230 * x} 96C${190 * x} 130 ${168 * x} 20 ${128 * x} 44S${104 * x} 74 ${70 * x} 40`;
+    const hair = [[0, 0], [9, -15], [9, 15]].map(([a, b]) => `M${70 * x} 40L${(58 + a) * x} ${40 + b}`).join('');
+    return `<g class="tickle t${x > 0 ? 2 : 1}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}${hair}" stroke="#4d111b" stroke-width="27"/><path d="${d}" stroke="${C.brow}" stroke-width="22"/><path d="${hair}" stroke="${C.brow}" stroke-width="12"/><path d="${d}" stroke="#b5606d" stroke-width="3" stroke-dasharray="${x > 0 ? '1 10' : '9 9'}"/></g>`;
+  };
+  const word = (x, y, r, t, s) => `<text x="${x}" y="${y}" transform="rotate(${r} ${x} ${y})" font-size="${s}" text-anchor="middle">${t}</text>`;
+  return `<g class="laugh"><g transform="scale(1.7)">${pentaArt(true, true)}</g></g>${brow(-1)}${brow(1)}
+  <g class="words" font-weight="900" fill="#fff8ea" stroke="#4d111b" stroke-width="7" paint-order="stroke" stroke-linejoin="round">${word(-124, -36, -12, 'こちょ', 30)}${word(-118, 0, -6, 'こちょ', 24)}${word(124, -36, 12, 'こちょ', 30)}${word(118, 0, 6, 'こちょ', 24)}</g>
+  <g font-weight="900" fill="#33475f">${word(0, -112, 0, 'ひゃははは！', 32)}</g>`;
 }
 const wormArt = '<g fill="none" stroke-linecap="round"><path d="M-17 7Q-10-13-2 2Q6 17 15-6" stroke="#fff5ea" stroke-width="15"/><path d="M-17 7Q-10-13-2 2Q6 17 15-6" stroke="#a9525a" stroke-width="12"/><path d="M-17 7Q-10-13-2 2Q6 17 15-6" stroke="#e5929a" stroke-width="8.5"/></g><circle cx="14" cy="-7" r="1.9" fill="#17171a"/>';
 

@@ -29,14 +29,14 @@ const GM = (() => {
   const reached = (z, paths, k) => tip(paths[k]) === z.goal[k];
   const won = (z, paths) => reached(z, paths, 0) && reached(z, paths, 1) && caught(z, paths) === z.worms.length;
 
-  // 片方の眉毛の道をすべて数え上げる。lo/hi は通ったマスのビット（18マスずつ）
+  // 片方の眉毛の道をすべて数え上げる。lo/hi は通ったマスのビット（25マスずつ。7×7 まで）
   function routes(z, k, cap) {
     const out = [], n = z.n, seen = new Uint8Array(n * n), way = [];
     let lo = 0, hi = 0;
     const go = i => {
       if (out.length > cap) return;
       seen[i] = 1; way.push(i);
-      if (i < 18) lo |= 1 << i; else hi |= 1 << (i - 18);
+      if (i < 25) lo |= 1 << i; else hi |= 1 << (i - 25);
       if (i === z.goal[k]) out.push({ lo, hi, way: way.slice() });
       else {
         const c = i % n;
@@ -46,7 +46,7 @@ const GM = (() => {
         }
       }
       seen[i] = 0; way.pop();
-      if (i < 18) lo &= ~(1 << i); else hi &= ~(1 << (i - 18));
+      if (i < 25) lo &= ~(1 << i); else hi &= ~(1 << (i - 25));
     };
     go(z.start[k]);
     return out;
@@ -54,7 +54,7 @@ const GM = (() => {
   // 解き方をすべて返す: [[左の道, 右の道], …]
   function solve(z, cap = 6000) {
     let wl = 0, wh = 0;
-    for (const w of z.worms) if (w < 18) wl |= 1 << w; else wh |= 1 << (w - 18);
+    for (const w of z.worms) if (w < 25) wl |= 1 << w; else wh |= 1 << (w - 25);
     const R = routes(z, 1, cap), out = [];
     for (const a of routes(z, 0, cap)) for (const b of R) {
       if ((a.lo & b.lo) || (a.hi & b.hi)) continue;

@@ -33,6 +33,12 @@ button.main { background: var(--brow); color: #fff; }
 .sheet h2 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 900; color: var(--brow); }
 .sheet h3 { margin: 14px 0 6px; font-size: 16px; text-align: left; }
 .sheet p { margin: 8px 0 0; }
+#cut { position: fixed; inset: 0; z-index: 2; display: grid; align-items: center; background: #1a1210a6; cursor: pointer; }
+#cut svg { width: 100%; height: min(72vw, 400px); background: #bfe0ee; border-block: 8px solid var(--paper); animation: cut .25s ease-out; }
+.laugh { animation: laugh .22s linear infinite; }
+.tickle { animation: tickle .24s ease-in-out infinite; }
+.t2 { animation-delay: -.12s; }
+.words { animation: words .5s ease-in-out infinite; }
 #portrait { display: block; width: 100%; max-height: 40vh; }
 #gift, #extra, #say { text-wrap: balance; word-break: auto-phrase; }
 #gift { font-size: 20px; line-height: 1.5; font-weight: 900; }
@@ -48,7 +54,11 @@ button.main { background: var(--brow); color: #fff; }
 @keyframes tip { 50% { opacity: .25; } }
 @keyframes shake { 25% { transform: translate(-3px, 1px) rotate(-4deg); } 75% { transform: translate(3px, -1px) rotate(4deg); } }
 @keyframes trace { 0%, 12% { transform: translate(127.8px, 364px); opacity: 1; } 75% { transform: translate(127.8px, 96px); opacity: 1; } 90%, 100% { transform: translate(127.8px, 96px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .tip, .shake, #finger { animation: none; } }
+@keyframes cut { from { transform: scaleY(.1); } }
+@keyframes laugh { 25% { transform: translateY(-5px) rotate(-5deg); } 75% { transform: translateY(-5px) rotate(5deg); } }
+@keyframes tickle { 50% { transform: translate(0, -15px); } }
+@keyframes words { 50% { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { #cut svg, .laugh, .tickle, .words, .tip, .shake, #finger { animation: none; } }
 
 </style>
 </head>
@@ -75,6 +85,7 @@ button.main { background: var(--brow); color: #fff; }
     <button type="button" id="hint">ヒント</button>
   </footer>
 </main>
+<div id="cut" hidden><svg viewBox="-190 -150 380 270" role="img" aria-label="眉毛がペン太をくすぐっている"><g id="cut-in"></g></svg></div>
 <div class="over" id="card" role="dialog" aria-labelledby="card-title" hidden><div class="sheet">
   <h2 id="card-title"></h2>
   <svg id="portrait" viewBox="0 0 320 308" aria-hidden="true"></svg>
@@ -118,14 +129,14 @@ const GM = (() => {
   const reached = (z, paths, k) => tip(paths[k]) === z.goal[k];
   const won = (z, paths) => reached(z, paths, 0) && reached(z, paths, 1) && caught(z, paths) === z.worms.length;
 
-  // 片方の眉毛の道をすべて数え上げる。lo/hi は通ったマスのビット（18マスずつ）
+  // 片方の眉毛の道をすべて数え上げる。lo/hi は通ったマスのビット（25マスずつ。7×7 まで）
   function routes(z, k, cap) {
     const out = [], n = z.n, seen = new Uint8Array(n * n), way = [];
     let lo = 0, hi = 0;
     const go = i => {
       if (out.length > cap) return;
       seen[i] = 1; way.push(i);
-      if (i < 18) lo |= 1 << i; else hi |= 1 << (i - 18);
+      if (i < 25) lo |= 1 << i; else hi |= 1 << (i - 25);
       if (i === z.goal[k]) out.push({ lo, hi, way: way.slice() });
       else {
         const c = i % n;
@@ -135,7 +146,7 @@ const GM = (() => {
         }
       }
       seen[i] = 0; way.pop();
-      if (i < 18) lo &= ~(1 << i); else hi &= ~(1 << (i - 18));
+      if (i < 25) lo &= ~(1 << i); else hi &= ~(1 << (i - 25));
     };
     go(z.start[k]);
     return out;
@@ -143,7 +154,7 @@ const GM = (() => {
   // 解き方をすべて返す: [[左の道, 右の道], …]
   function solve(z, cap = 6000) {
     let wl = 0, wh = 0;
-    for (const w of z.worms) if (w < 18) wl |= 1 << w; else wh |= 1 << (w - 18);
+    for (const w of z.worms) if (w < 25) wl |= 1 << w; else wh |= 1 << (w - 25);
     const R = routes(z, 1, cap), out = [];
     for (const a of routes(z, 0, cap)) for (const b of R) {
       if ((a.lo & b.lo) || (a.hi & b.hi)) continue;
@@ -171,25 +182,25 @@ if (typeof module !== 'undefined') module.exports = GM;
 // tools/make-puzzles.js が作ったファイル。5問ごとに舞台が変わる
 const PUZZLES = [
   '..P../...w./.w.../...../.....',
-  '..P../.w.ww/.#.../.###./.....',
-  '#.P../...../##.w./#...w/..w.#',
-  '#.P../...w./.##.w/.#.../....w',
-  '..P../w..#./...#./w..w./#.#..',
-  '..P../.#.w./.#.#w/...w./w.#..',
-  'w.P../..w#./#w.../w..#./..#..',
-  '..P../.#.w./....w/#.#w./#...w',
-  '..P../.w##./w..w./.w#../w...#',
-  '..P.w/#..../...#./.w.w./w...w',
-  'w.PP../..#.w./#.###./w.#.#./...w#./......',
-  '..PP.#/#..w../w.#.w./.#.w.#/..#.../#..w..',
-  '#.PP.#/...#../#.##w./..w.#./w...../..#w..',
-  'w.PP.w/....../#w..#./.#.#../.w.w.#/#.....',
-  '#.PP../w.##w./..w.#./w#..../....../w..#.#',
-  '#.PP.#/#..w../#w..../w.w#.#/..#..w/w.....',
-  'w.PP.#/..#w../.#w.w./....../.#.#w./......',
-  '..PP.w/#.##w./#..w.w/w...../.w#.#./..#...',
-  '..PP../#..#.#/##.w.w/w...w./.....w/..w#..',
-  'w.PP.#/..#w.#/..w.../.....#/w.#..w/#.w...',
+  'w.P.#/.w..#/.#.../....#/..w..',
+  '..P.w/#.#w./..w.w/.#.w./.....',
+  '#.P../..ww./....w/.##w./....w',
+  '..P../#...#/#...w/...w./#...w',
+  '..PP../.#w.#./....../..#w.w/...w#./.....#',
+  '..PP.#/.#.w.#/.w..../.#..#./w...w#/.....#',
+  'w.PP../...w../.#.#../.#.ww./....#./#.#w..',
+  '..PP../.#..w./.#.#.w/....w./..w##w/w.....',
+  '..PP../.w#..#/w...#./.#...w/w.w.../..#w.#',
+  '..PP../.ww.w./.#..#./....#./w.#.../..w..#',
+  '..PP../..w..#/w...#./.#..w./.w.w.#/w....#',
+  '..PP../.#.#w./...w../..w#../w.#.../......',
+  '..PP.w/#..ww./.w..../..#..#/.#...w/...w..',
+  '..PP../..w..#/..#..#/w.#..#/..w..#/#..w..',
+  'w.PPP.#/......#/w#...w./...#w#./#w##..w/#.#w.../.......',
+  '..PPP.#/#.....w/w..##w./..w##../......#/w#w..../...##.#',
+  '#.PPP../#...w.#/..#.#../#.w.w#./.w.w..w/#....../..##...',
+  '#.PPP.#/....#../#w.#w../.#.w.../#.w..../.##...w/#...w.#',
+  '..PPP../#.w.w.#/#..w.w./..w.##./.##.w.w/...w#../....#.#',
 ];
 if (typeof module !== 'undefined') module.exports = PUZZLES;
 
@@ -216,11 +227,24 @@ function gagaArt({ brow = true, sailor = false, happy = false } = {}) {
   ${brow ? `<g fill="${C.brow}"><path d="M-62-36Q-46-56-26-54Q-20-48-28-43Q-44-40-56-30Q-64-29-62-36Z"/><path d="M62-36Q46-56 26-54Q20-48 28-43Q44-40 56-30Q64-29 62-36Z"/></g>` : ''}</g>`;
 }
 // ペン太。lost のときは眉毛でくすぐられて笑い泣き
-function pentaArt(lost) {
+function pentaArt(lost, up = false) {
+  const wing = up ? 'M-38-6Q-66-22-72-50Q-54-46-32-24ZM38-6Q66-22 72-50Q54-46 32-24Z' : 'M-44 0Q-62 14-52 32Q-44 28-40 18ZM44 0Q62 14 52 32Q44 28 40 18Z';
   return `<ellipse cy="6" rx="44" ry="50" fill="#33475f"/><ellipse cy="16" rx="31" ry="37" fill="#f6f4ee"/><path d="M-34-10Q-32-34-10-26Q0-20 10-26Q32-34 34-10Q30 12 0 12Q-30 12-34-10Z" fill="#f6f4ee"/>
   ${lost ? `<g fill="none" stroke="${C.ink}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M-20-14L-10-9L-20-4M20-14L10-9L20-4"/></g><g fill="#5fb4dc"><path d="M-27-4q-8 10-2 14q7 0 2-14zM27-4q8 10 2 14q-7 0-2-14z"/></g><path d="M-9 0L9 0L0 -8Z" fill="#e8923a"/><path d="M-9 2L9 2L0 14Z" fill="#cf7526"/>`
     : `<g fill="${C.ink}"><circle cx="-14" cy="-10" r="4.5"/><circle cx="14" cy="-10" r="4.5"/></g><path d="M-9-2L9-2L0 9Z" fill="#e8923a"/>`}
-  <g fill="#e8923a"><ellipse cx="-17" cy="56" rx="14" ry="7"/><ellipse cx="17" cy="56" rx="14" ry="7"/></g><path d="M-44 0Q-62 14-52 32Q-44 28-40 18ZM44 0Q62 14 52 32Q44 28 40 18Z" fill="#33475f"/>`;
+  <g fill="#e8923a"><ellipse cx="-17" cy="56" rx="14" ry="7"/><ellipse cx="17" cy="56" rx="14" ry="7"/></g><path d="${wing}" fill="#33475f"/>`;
+}
+// クリアした瞬間の大写し。両側から伸びた眉毛が、ペン太の脇をくすぐる
+function tickleArt() {
+  const brow = x => {
+    const d = `M${230 * x} 96C${190 * x} 130 ${168 * x} 20 ${128 * x} 44S${104 * x} 74 ${70 * x} 40`;
+    const hair = [[0, 0], [9, -15], [9, 15]].map(([a, b]) => `M${70 * x} 40L${(58 + a) * x} ${40 + b}`).join('');
+    return `<g class="tickle t${x > 0 ? 2 : 1}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}${hair}" stroke="#4d111b" stroke-width="27"/><path d="${d}" stroke="${C.brow}" stroke-width="22"/><path d="${hair}" stroke="${C.brow}" stroke-width="12"/><path d="${d}" stroke="#b5606d" stroke-width="3" stroke-dasharray="${x > 0 ? '1 10' : '9 9'}"/></g>`;
+  };
+  const word = (x, y, r, t, s) => `<text x="${x}" y="${y}" transform="rotate(${r} ${x} ${y})" font-size="${s}" text-anchor="middle">${t}</text>`;
+  return `<g class="laugh"><g transform="scale(1.7)">${pentaArt(true, true)}</g></g>${brow(-1)}${brow(1)}
+  <g class="words" font-weight="900" fill="#fff8ea" stroke="#4d111b" stroke-width="7" paint-order="stroke" stroke-linejoin="round">${word(-124, -36, -12, 'こちょ', 30)}${word(-118, 0, -6, 'こちょ', 24)}${word(124, -36, 12, 'こちょ', 30)}${word(118, 0, 6, 'こちょ', 24)}</g>
+  <g font-weight="900" fill="#33475f">${word(0, -112, 0, 'ひゃははは！', 32)}</g>`;
 }
 const wormArt = '<g fill="none" stroke-linecap="round"><path d="M-17 7Q-10-13-2 2Q6 17 15-6" stroke="#fff5ea" stroke-width="15"/><path d="M-17 7Q-10-13-2 2Q6 17 15-6" stroke="#a9525a" stroke-width="12"/><path d="M-17 7Q-10-13-2 2Q6 17 15-6" stroke="#e5929a" stroke-width="8.5"/></g><circle cx="14" cy="-7" r="1.9" fill="#17171a"/>';
 
@@ -254,7 +278,7 @@ const GIFTS = [
   '台所にミミズ。ペン太もなかなかの趣味どす。',
   'おみそ汁に入れたらよろしいどす。だしが出るどす。',
   'ダッキー星では、これを王子の朝ごはんと呼ぶどす。多分。',
-  'むずかしかったどすか？ ワテは余裕どした。',
+  'むずかしかったどすか？ ワテは余裕どす。',
   'お鍋のふたは閉めといたどす。気がきく王子どす。',
   'とれたて、土つき、庭そだちどす。',
   '花より眉毛、眉毛よりミミズどす。',
@@ -269,10 +293,10 @@ const GIFTS = [
 ];
 const IDLE = ['ワテにかかれば余裕どす。', '眉毛の手入れは毎朝どす。', 'ペン太、覚悟しなはれ。', 'ママ、よう見ときなはれ。', 'おなかすいたどす。'];
 
-let save = { cur: 0, done: [], sailor: false, paths: null };
+let save = { cur: 0, done: [], sailor: false, paths: null, on: '' };
 try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 保存できない環境でも遊べる */ }
 let z, paths, undo, ghost, over, drag = null, last = null, timer = 0;
-const store = () => { save.paths = over ? null : paths; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 同上 */ } };
+const store = () => { save.paths = over ? null : paths; save.on = PUZZLES[save.cur]; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 同上 */ } };
 
 const cell = () => SIZE / z.n;
 const mid = i => [BX + cell() * (i % z.n + .5), BY + cell() * ((i / z.n | 0) + .5)];
@@ -293,7 +317,7 @@ function open(n, restore) {
     Array.from({ length: z.n * z.n }, (_, i) => { const [x, y] = mid(i); return pen.includes(i) ? '' : `<rect x="${x - s / 2 + 2}" y="${y - s / 2 + 2}" width="${s - 4}" height="${s - 4}" rx="10" fill="${z.goal.includes(i) ? '#c5dbe6' : (i + (i / z.n | 0) * (z.n + 1)) % 2 ? '#f6efdc' : '#ece2c6'}"/>`; }).join('') +
     `<rect x="${mid(pen[0])[0] - s / 2 + 2}" y="${BY + 2}" width="${s * pen.length - 4}" height="${s - 4}" rx="10" fill="#9fc3d6"/>` +
     z.wall.map((w, i) => w && !pen.includes(i) ? put(i, st.block) : '').join('');
-  $('card').hidden = $('list').hidden = true;
+  $('card').hidden = $('list').hidden = $('cut').hidden = true;
   say(save.cur === 0 ? '両方の眉毛を、ペン太まで伸ばすどす。' : save.cur === 1 ? 'ミミズは残さず集めるどす。' : save.cur % 5 === 0 ? `${st.name}に来たどす。` : IDLE[save.cur % IDLE.length]);
   draw(); store();
   $('finger').style.display = save.cur === 0 && !restore && !calm ? '' : 'none';
@@ -378,8 +402,9 @@ $('game').addEventListener('pointercancel', lift);
 function win() {
   const n = save.cur, dressed = n === 4 && !save.done.includes(4), end = n === PUZZLES.length - 1;
   over = true; ghost = null; if (!save.done.includes(n)) save.done.push(n);
-  say('こちょこちょどす！'); draw(); store();
-  timer = setTimeout(() => {
+  say('くすぐりの刑どす！'); draw(); store();
+  const show = () => {
+    clearTimeout(timer); $('cut').hidden = true;
     if (dressed) { save.sailor = true; store(); }
     $('card-title').textContent = end ? '全部とり返した！' : 'ミミズをお届け';
     $('gift').textContent = GIFTS[n];
@@ -387,7 +412,9 @@ function win() {
     $('portrait').innerHTML = `<g transform="translate(160 118) scale(.78)">${gagaArt({ sailor: save.sailor, happy: true })}</g><g transform="translate(258 190) rotate(-14) scale(1.7)">${wormArt}</g>`;
     $('next').textContent = end ? '問題を選ぶ' : 'つぎの問題';
     $('card').hidden = false; draw(); $('next').focus({ preventScroll: true });
-  }, calm ? 300 : 1500);
+  };
+  // 眉毛が届いたのを見せてから、くすぐる場面へ。触れば飛ばせる
+  timer = setTimeout(() => { $('cut-in').innerHTML = tickleArt(); $('cut').hidden = false; $('cut').onclick = show; timer = setTimeout(show, 2600); }, 450);
 }
 
 $('undo').onclick = () => { if (undo.length && !over) { paths = undo.pop(); draw(); store(); } };
@@ -418,7 +445,7 @@ $('wear').onclick = () => { save.sailor = !save.sailor; store(); draw(); showLis
 $('grid').onclick = e => { const b = e.target.closest('button'); if (b) open(+b.dataset.n); };
 
 $('finger').innerHTML = `<circle r="17" fill="#fff" stroke="${C.brow}" stroke-width="4" opacity=".9"/>`;
-open(save.cur, save.paths);
+open(save.cur, save.on === PUZZLES[save.cur] ? save.paths : null);   // 問題が差し替わっていたら、伸ばしかけは捨てる
 }
 
 </script>

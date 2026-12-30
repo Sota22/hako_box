@@ -23,6 +23,12 @@ button.main { background: var(--brow); color: #fff; }
 .sheet h2 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 900; color: var(--brow); }
 .sheet h3 { margin: 14px 0 6px; font-size: 16px; text-align: left; }
 .sheet p { margin: 8px 0 0; }
+#cut { position: fixed; inset: 0; z-index: 2; display: grid; align-items: center; background: #1a1210a6; cursor: pointer; }
+#cut svg { width: 100%; height: min(72vw, 400px); background: #bfe0ee; border-block: 8px solid var(--paper); animation: cut .25s ease-out; }
+.laugh { animation: laugh .22s linear infinite; }
+.tickle { animation: tickle .24s ease-in-out infinite; }
+.t2 { animation-delay: -.12s; }
+.words { animation: words .5s ease-in-out infinite; }
 #portrait { display: block; width: 100%; max-height: 40vh; }
 #gift, #extra, #say { text-wrap: balance; word-break: auto-phrase; }
 #gift { font-size: 20px; line-height: 1.5; font-weight: 900; }
@@ -38,4 +44,8 @@ button.main { background: var(--brow); color: #fff; }
 @keyframes tip { 50% { opacity: .25; } }
 @keyframes shake { 25% { transform: translate(-3px, 1px) rotate(-4deg); } 75% { transform: translate(3px, -1px) rotate(4deg); } }
 @keyframes trace { 0%, 12% { transform: translate(127.8px, 364px); opacity: 1; } 75% { transform: translate(127.8px, 96px); opacity: 1; } 90%, 100% { transform: translate(127.8px, 96px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .tip, .shake, #finger { animation: none; } }
+@keyframes cut { from { transform: scaleY(.1); } }
+@keyframes laugh { 25% { transform: translateY(-5px) rotate(-5deg); } 75% { transform: translateY(-5px) rotate(5deg); } }
+@keyframes tickle { 50% { transform: translate(0, -15px); } }
+@keyframes words { 50% { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { #cut svg, .laugh, .tickle, .words, .tip, .shake, #finger { animation: none; } }

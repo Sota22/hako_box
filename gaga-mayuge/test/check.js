@@ -21,12 +21,12 @@ PUZZLES.forEach((s, i) => {
   const z = GM.parse(s), sols = GM.solve(z), c = count(s.split('/'));
   assert(c > 0, `${i + 1}問目が解けない`);
   assert.strictEqual(sols.length, c, `${i + 1}問目の解の数が合わない`);
-  if (i >= 5) assert.strictEqual(c, 1, `${i + 1}問目の解き方が1通りでない`);
+  if (i >= 1) assert.strictEqual(c, 1, `${i + 1}問目の解き方が1通りでない`);
   // でたらめに動かした後でも、ヒントどおりに進めれば必ず解ける
   const paths = GM.fresh(z);
   for (let t = 0; t < 60; t++) { const k = Math.random() * 2 | 0; GM.step(z, paths, k, Math.random() * z.n * z.n | 0);
     assert(!paths[0].some(x => paths[1].includes(x)) && ![...paths[0], ...paths[1]].some(x => z.wall[x])); }
-  for (let t = 0; !GM.won(z, paths); t++) { assert(t < 60, `${i + 1}問目でヒントが堂々めぐり`);
+  for (let t = 0; !GM.won(z, paths); t++) { assert(t < 80, `${i + 1}問目でヒントが堂々めぐり`);
     const h = GM.hint(z, paths); h.keep.forEach((n, k) => { paths[k].length = n; }); for (const x of h.cells) assert(GM.step(z, paths, h.k, x) || x === GM.tip(paths[h.k])); }
 });
-console.log('OK: 全20問が解け、6問目以降は解き方が1通り。ヒントだけでも全問クリアできる');
+console.log('OK: 全20問が解け、2問目以降は解き方が1通り。ヒントだけでも全問クリアできる');

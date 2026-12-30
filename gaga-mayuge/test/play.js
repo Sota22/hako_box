@@ -23,6 +23,8 @@ async function stage(b, a) {
     await trace(z, l);
     if (n % 5 === 4) await snap('4-play' + (n + 1));
     await trace(z, r);
+    await p.waitForSelector('#cut:not([hidden])', { timeout: 6000 });
+    if (n === 0) await snap('5-tickle'); else if (n % 5) await p.click('#cut');   // 最後まで見る場合と、触って飛ばす場合
     await p.waitForSelector('#card:not([hidden])', { timeout: 6000 });
     if (n === 4 || n === 19) await snap('2-clear' + (n + 1));
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

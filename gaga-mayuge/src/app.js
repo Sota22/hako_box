@@ -12,7 +12,7 @@ const GIFTS = [
   '台所にミミズ。ペン太もなかなかの趣味どす。',
   'おみそ汁に入れたらよろしいどす。だしが出るどす。',
   'ダッキー星では、これを王子の朝ごはんと呼ぶどす。多分。',
-  'むずかしかったどすか？ ワテは余裕どした。',
+  'むずかしかったどすか？ ワテは余裕どす。',
   'お鍋のふたは閉めといたどす。気がきく王子どす。',
   'とれたて、土つき、庭そだちどす。',
   '花より眉毛、眉毛よりミミズどす。',
@@ -27,10 +27,10 @@ const GIFTS = [
 ];
 const IDLE = ['ワテにかかれば余裕どす。', '眉毛の手入れは毎朝どす。', 'ペン太、覚悟しなはれ。', 'ママ、よう見ときなはれ。', 'おなかすいたどす。'];
 
-let save = { cur: 0, done: [], sailor: false, paths: null };
+let save = { cur: 0, done: [], sailor: false, paths: null, on: '' };
 try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 保存できない環境でも遊べる */ }
 let z, paths, undo, ghost, over, drag = null, last = null, timer = 0;
-const store = () => { save.paths = over ? null : paths; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 同上 */ } };
+const store = () => { save.paths = over ? null : paths; save.on = PUZZLES[save.cur]; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 同上 */ } };
 
 const cell = () => SIZE / z.n;
 const mid = i => [BX + cell() * (i % z.n + .5), BY + cell() * ((i / z.n | 0) + .5)];
@@ -51,7 +51,7 @@ function open(n, restore) {
     Array.from({ length: z.n * z.n }, (_, i) => { const [x, y] = mid(i); return pen.includes(i) ? '' : `<rect x="${x - s / 2 + 2}" y="${y - s / 2 + 2}" width="${s - 4}" height="${s - 4}" rx="10" fill="${z.goal.includes(i) ? '#c5dbe6' : (i + (i / z.n | 0) * (z.n + 1)) % 2 ? '#f6efdc' : '#ece2c6'}"/>`; }).join('') +
     `<rect x="${mid(pen[0])[0] - s / 2 + 2}" y="${BY + 2}" width="${s * pen.length - 4}" height="${s - 4}" rx="10" fill="#9fc3d6"/>` +
     z.wall.map((w, i) => w && !pen.includes(i) ? put(i, st.block) : '').join('');
-  $('card').hidden = $('list').hidden = true;
+  $('card').hidden = $('list').hidden = $('cut').hidden = true;
   say(save.cur === 0 ? '両方の眉毛を、ペン太まで伸ばすどす。' : save.cur === 1 ? 'ミミズは残さず集めるどす。' : save.cur % 5 === 0 ? `${st.name}に来たどす。` : IDLE[save.cur % IDLE.length]);
   draw(); store();
   $('finger').style.display = save.cur === 0 && !restore && !calm ? '' : 'none';
@@ -136,8 +136,9 @@ $('game').addEventListener('pointercancel', lift);
 function win() {
   const n = save.cur, dressed = n === 4 && !save.done.includes(4), end = n === PUZZLES.length - 1;
   over = true; ghost = null; if (!save.done.includes(n)) save.done.push(n);
-  say('こちょこちょどす！'); draw(); store();
-  timer = setTimeout(() => {
+  say('くすぐりの刑どす！'); draw(); store();
+  const show = () => {
+    clearTimeout(timer); $('cut').hidden = true;
     if (dressed) { save.sailor = true; store(); }
     $('card-title').textContent = end ? '全部とり返した！' : 'ミミズをお届け';
     $('gift').textContent = GIFTS[n];
@@ -145,7 +146,9 @@ function win() {
     $('portrait').innerHTML = `<g transform="translate(160 118) scale(.78)">${gagaArt({ sailor: save.sailor, happy: true })}</g><g transform="translate(258 190) rotate(-14) scale(1.7)">${wormArt}</g>`;
     $('next').textContent = end ? '問題を選ぶ' : 'つぎの問題';
     $('card').hidden = false; draw(); $('next').focus({ preventScroll: true });
-  }, calm ? 300 : 1500);
+  };
+  // 眉毛が届いたのを見せてから、くすぐる場面へ。触れば飛ばせる
+  timer = setTimeout(() => { $('cut-in').innerHTML = tickleArt(); $('cut').hidden = false; $('cut').onclick = show; timer = setTimeout(show, 2600); }, 450);
 }
 
 $('undo').onclick = () => { if (undo.length && !over) { paths = undo.pop(); draw(); store(); } };
@@ -176,5 +179,5 @@ $('wear').onclick = () => { save.sailor = !save.sailor; store(); draw(); showLis
 $('grid').onclick = e => { const b = e.target.closest('button'); if (b) open(+b.dataset.n); };
 
 $('finger').innerHTML = `<circle r="17" fill="#fff" stroke="${C.brow}" stroke-width="4" opacity=".9"/>`;
-open(save.cur, save.paths);
+open(save.cur, save.on === PUZZLES[save.cur] ? save.paths : null);   // 問題が差し替わっていたら、伸ばしかけは捨てる
 }
