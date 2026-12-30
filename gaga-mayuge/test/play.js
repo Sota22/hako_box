@@ -10,7 +10,10 @@ async function stage(b, a) {
   const snap = n => shots && p.screenshot({ path: path.join(shots, n + '.png') });
   const pos = (z, i) => p.evaluate(([n, i]) => { const s = 336 / n, q = new DOMPoint(27 + s * (i % n + .5), 62 + s * ((i / n | 0) + .5)).matrixTransform(document.getElementById('game').getScreenCTM()); return [q.x, q.y]; }, [z.n, i]);
   const trace = async (z, way) => { await p.mouse.move(...await pos(z, way[0])); await p.mouse.down(); for (const i of way.slice(1)) await p.mouse.move(...await pos(z, i), { steps: 2 }); await p.mouse.up(); };
-  if (!a) await snap('1-first');
+  if (!a) {   // 初めて開いた人には、はじめのお話が出る。2回目からは出ない
+    for (let i = 1; i <= 4; i++) { await snap('0-open' + i); await p.click('#turn'); }
+    assert(await p.isHidden('#story')); await p.reload(); assert(await p.isHidden('#story')); await snap('1-first');
+  } else assert(await p.isHidden('#story'));
   for (let n = a * 5; n < a * 5 + 5; n++) {
     const z = GM.parse(PUZZLES[n]), [l, r] = GM.solve(z)[0];
     assert.strictEqual(await p.textContent('#no'), `${n + 1}問目`);
@@ -30,7 +33,7 @@ async function stage(b, a) {
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (n < 19) await p.click('#next');
   }
-  if (a === 3) { await p.click('#next'); assert.strictEqual(await p.locator('.row .done').count(), 20); await snap('6-list'); }
+  if (a === 3) { await p.click('#next'); for (let i = 1; i <= 3; i++) { await snap('7-end' + i); await p.click('#turn'); } assert.strictEqual(await p.locator('.row .done').count(), 20); await snap('6-list'); }
   assert.deepStrictEqual(errs, []);
 }
 (async () => {

@@ -23,6 +23,10 @@ button.main { background: var(--brow); color: #fff; }
 .sheet h2 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 900; color: var(--brow); }
 .sheet h3 { margin: 14px 0 6px; font-size: 16px; text-align: left; }
 .sheet p { margin: 8px 0 0; }
+#story { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 16px max(16px, calc(50vw - 230px)) calc(16px + env(safe-area-inset-bottom, 0px)); background: #33251f; }
+#story svg { flex: 0 1 auto; min-height: 0; width: 100%; aspect-ratio: 1; max-height: 60vh; border-radius: 28px; }
+#line { display: grid; align-items: center; min-height: 4.6em; margin: 0; padding: 12px 18px; border-radius: 22px; background: var(--paper); font-size: 20px; line-height: 1.5; font-weight: 900; text-align: center; white-space: pre-line; text-wrap: balance; }
+#story .pair { margin: 0; }
 #cut { position: fixed; inset: 0; z-index: 2; display: grid; align-items: center; background: #1a1210a6; cursor: pointer; }
 #cut svg { width: 100%; height: min(72vw, 400px); background: #bfe0ee; border-block: 8px solid var(--paper); animation: cut .25s ease-out; }
 .laugh { animation: laugh .22s linear infinite; }
@@ -37,7 +41,10 @@ button.main { background: var(--brow); color: #fff; }
 .row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .row button { padding: 0; font-size: 18px; background: #eadfc4; box-shadow: none; }
 .row button.done:not(.main) { background: var(--brow); color: #fff; }
-#list .sheet > button { width: 100%; margin-top: 14px; }
+.tales { display: flex; gap: 8px; margin-top: 10px; }
+.tales button { flex: 1; padding: 8px 4px; }
+.sheet h3 { margin-top: 10px; }
+#list .sheet > button { width: 100%; margin-top: 10px; }
 .tip { animation: tip 1.4s ease-in-out infinite; }
 .shake { animation: shake .16s linear infinite; }
 #finger { animation: trace 2.6s ease-in-out infinite; }

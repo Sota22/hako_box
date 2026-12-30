@@ -42,8 +42,14 @@
 <div class="over" id="list" role="dialog" aria-label="問題を選ぶ" hidden><div class="sheet">
   <h2>問題を選ぶ</h2><div id="grid"></div>
   <button type="button" id="wear" hidden></button>
+  <div class="tales"><button type="button" id="tale">はじめのお話</button><button type="button" id="tale2" hidden>おわりのお話</button></div>
   <button type="button" class="main" id="close">もどる</button>
 </div></div>
+<div id="story" role="dialog" aria-label="お話" hidden>
+  <svg viewBox="-190 -190 380 380" aria-hidden="true"><g id="scene"></g></svg>
+  <p id="line" aria-live="polite"></p>
+  <div class="pair"><button type="button" id="skip">とばす</button><button type="button" class="main" id="turn"></button></div>
+</div>
 <script>
 /*SCRIPT*/
 </script>

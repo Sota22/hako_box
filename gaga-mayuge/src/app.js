@@ -27,7 +27,7 @@ const GIFTS = [
 ];
 const IDLE = ['ワテにかかれば余裕どす。', '眉毛の手入れは毎朝どす。', 'ペン太、覚悟しなはれ。', 'ママ、よう見ときなはれ。', 'おなかすいたどす。'];
 
-let save = { cur: 0, done: [], sailor: false, paths: null, on: '' };
+let save = { cur: 0, done: [], sailor: false, paths: null, on: '', told: false };
 try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 保存できない環境でも遊べる */ }
 let z, paths, undo, ghost, over, drag = null, last = null, timer = 0;
 const store = () => { save.paths = over ? null : paths; save.on = PUZZLES[save.cur]; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 同上 */ } };
@@ -142,13 +142,23 @@ function win() {
     if (dressed) { save.sailor = true; store(); }
     $('card-title').textContent = end ? '全部とり返した！' : 'ミミズをお届け';
     $('gift').textContent = GIFTS[n];
-    $('extra').textContent = dressed ? 'ソファのすきまから、昔の青いセーラー服も出てきました。' : end ? 'ペン太は、くやしいので次の隠し場所を考えています。' : '';
+    $('extra').textContent = dressed ? 'ソファのすきまから、昔の青いセーラー服も出てきました。' : '';
     $('portrait').innerHTML = `<g transform="translate(160 118) scale(.78)">${gagaArt({ sailor: save.sailor, happy: true })}</g><g transform="translate(258 190) rotate(-14) scale(1.7)">${wormArt}</g>`;
-    $('next').textContent = end ? '問題を選ぶ' : 'つぎの問題';
+    $('next').textContent = end ? 'お話のつづき' : 'つぎの問題';
     $('card').hidden = false; draw(); $('next').focus({ preventScroll: true });
   };
   // 眉毛が届いたのを見せてから、くすぐる場面へ。触れば飛ばせる
   timer = setTimeout(() => { $('cut-in').innerHTML = tickleArt(); $('cut').hidden = false; $('cut').onclick = show; timer = setTimeout(show, 2600); }, 450);
+}
+
+// お話を見せる。終わるか、とばしたら then へ
+function tell(scenes, last, then) {
+  let i = 0;
+  const show = () => { $('scene').innerHTML = scenes[i].art(); $('line').textContent = scenes[i].text; $('turn').textContent = i === scenes.length - 1 ? last : 'つぎへ'; };
+  const end = () => { $('story').hidden = true; then(); };
+  $('turn').onclick = () => { if (++i < scenes.length) show(); else end(); };
+  $('skip').onclick = end;
+  show(); $('story').hidden = false; $('turn').focus({ preventScroll: true });
 }
 
 $('undo').onclick = () => { if (undo.length && !over) { paths = undo.pop(); draw(); store(); } };
@@ -162,7 +172,7 @@ $('hint').onclick = () => {
   say((h.wrong ? 'ちがうところは戻しといたどす。' : '') + `${h.k ? '右' : '左'}の眉毛を、丸のほうへ伸ばすどす。`);
 };
 $('again').onclick = () => open(save.cur);
-$('next').onclick = () => { if (save.cur === PUZZLES.length - 1) { $('card').hidden = true; showList(); } else open(save.cur + 1); };
+$('next').onclick = () => { if (save.cur === PUZZLES.length - 1) { $('card').hidden = true; tell(STORY.ending, 'おしまい', showList); } else open(save.cur + 1); };
 function showList() {
   const top = save.done.length ? Math.max(...save.done) + 1 : 0;   // ここまで開いている
   $('grid').innerHTML = STAGES.map((s, a) => `<h3>${s.name}</h3><div class="row">` + [0, 1, 2, 3, 4].map(b => {
@@ -171,8 +181,11 @@ function showList() {
   }).join('') + '</div>').join('');
   $('wear').hidden = !save.done.includes(4);
   $('wear').textContent = save.sailor ? 'セーラー服を脱ぐ' : 'セーラー服を着る';
+  $('tale2').hidden = !save.done.includes(PUZZLES.length - 1);
   $('list').hidden = false;
 }
+$('tale').onclick = () => tell(STORY.opening, 'もどる', () => {});
+$('tale2').onclick = () => tell(STORY.ending, 'おしまい', () => {});
 $('menu').onclick = showList;
 $('close').onclick = () => { $('list').hidden = true; if (over) open(save.cur); };
 $('wear').onclick = () => { save.sailor = !save.sailor; store(); draw(); showList(); };
@@ -180,4 +193,5 @@ $('grid').onclick = e => { const b = e.target.closest('button'); if (b) open(+b.
 
 $('finger').innerHTML = `<circle r="17" fill="#fff" stroke="${C.brow}" stroke-width="4" opacity=".9"/>`;
 open(save.cur, save.on === PUZZLES[save.cur] ? save.paths : null);   // 問題が差し替わっていたら、伸ばしかけは捨てる
+if (!save.told && !save.done.length) tell(STORY.opening, 'はじめる', () => { save.told = true; store(); });
 }
