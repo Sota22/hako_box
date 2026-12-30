@@ -6,6 +6,7 @@
 |---|---|---|
 | 量子将棋 | `docs/index.html` | `src/` |
 | 将棋対囲碁 | `docs/shogi-vs-go/index.html` | `shogi-vs-go/` |
+| ガーガーのまゆげパズル | `docs/gaga-mayuge/index.html` | `gaga-mayuge/` |
 
 ## 量子将棋
 
@@ -70,4 +71,15 @@ AI の評価関数も、自己対局で強くなった値を側ごとに使っ�
 node shogi-vs-go/build.js
 node shogi-vs-go/test/smoke.js
 node shogi-vs-go/test/selfplay.js '{"goal":37}' 48 1000   # AI 同士 48局（1手1秒）
+```
+
+## ガーガーのまゆげパズル
+
+アヒルのぬいぐるみ「ガーガー」の左右の眉毛を指でなぞって伸ばし、ミミズを全部集めてペン太に届かせるパズルです。全20問。設計は `gaga-mayuge/DESIGN.md`。
+
+```sh
+node gaga-mayuge/build.js              # ビルド
+node gaga-mayuge/test/check.js         # 全問が解けることを確認
+node gaga-mayuge/test/play.js          # ブラウザで全問を遊ぶ（playwright が必要）
+node gaga-mayuge/tools/make-puzzles.js # 問題を作り直す
 ```

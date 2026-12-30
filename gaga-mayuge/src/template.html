@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ガーガーのまゆげパズル</title>
+<meta name="claude:search" content="スマホで遊ぶ一筆書き風のパズルゲーム。アヒルのぬいぐるみガーガーの左右の眉毛を指でなぞって伸ばし、ミミズを全部集めてペンギンのペン太に届かせる。全20問、時間制限なし、ヒントあり。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<svg id="back" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g id="bg"></g></svg>
+<main>
+  <header>
+    <h1><small id="no"></small><span id="stage"></span></h1>
+    <div class="worms"><svg viewBox="-24 -20 48 40" role="img" aria-label="つかまえたミミズ"><path d="M-17 7Q-10-13-2 2Q6 17 15-6" fill="none" stroke="#a9525a" stroke-width="12" stroke-linecap="round"/><path d="M-17 7Q-10-13-2 2Q6 17 15-6" fill="none" stroke="#e5929a" stroke-width="8.5" stroke-linecap="round"/></svg><span id="count"></span></div>
+    <button type="button" id="menu">問題</button>
+  </header>
+  <svg id="game" viewBox="8 26 374 584" role="application" aria-label="眉毛を指でなぞって伸ばす盤">
+    <!--DEFS--><g id="floor"></g>
+    <g transform="translate(195 482) scale(.74)" id="gaga"></g>
+    <g id="penta"><g id="penta-in"></g></g>
+    <g id="ghost"></g><g id="brows"></g><g id="worms"></g><g id="finger"></g>
+  </svg>
+  <p id="say" role="status"></p>
+  <footer>
+    <button type="button" id="undo">一手もどす</button>
+    <button type="button" id="reset">最初から</button>
+    <button type="button" id="hint">ヒント</button>
+  </footer>
+</main>
+<div class="over" id="card" role="dialog" aria-labelledby="card-title" hidden><div class="sheet">
+  <h2 id="card-title"></h2>
+  <svg id="portrait" viewBox="0 0 320 308" aria-hidden="true"></svg>
+  <p id="gift"></p><p id="extra"></p>
+  <div class="pair"><button type="button" id="again">もう一度</button><button type="button" class="main" id="next"></button></div>
+</div></div>
+<div class="over" id="list" role="dialog" aria-label="問題を選ぶ" hidden><div class="sheet">
+  <h2>問題を選ぶ</h2><div id="grid"></div>
+  <button type="button" id="wear" hidden></button>
+  <button type="button" class="main" id="close">もどる</button>
+</div></div>
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>
