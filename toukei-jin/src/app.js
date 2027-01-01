@@ -9,7 +9,7 @@ const calcS = () => (S = Core.replay(store.ev, Date.now()));
 // 画面が切り替わった直後は、押しても反応させない。続けて2回押したときに、次の画面のボタンまで押さないため
 let hush = 0; const still = () => (hush = performance.now() + (window.TJ_HUSH === undefined ? 350 : window.TJ_HUSH));
 document.addEventListener('click', e => { if (performance.now() < hush) { e.stopPropagation(); e.preventDefault(); } }, true);
-const show = id => { if (id !== shown) still(); shown = id; for (const k of ['map', 'play', 'end', 'rec']) $(k).hidden = k !== id; scrollTo(0, 0); };
+const show = id => { if (id !== shown) still(); shown = id; for (const k of ['map', 'play', 'end', 'rec', 'read']) $(k).hidden = k !== id; scrollTo(0, 0); };
 const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => ($('toast').hidden = true), 3800); };
 const close = id => { if ($(id).open) $(id).close(); };
 const sheet = (h, kind = '') => { $('sheet').innerHTML = h; $('sheet').dataset.kind = kind; if (!$('sheet').open) $('sheet').showModal(); $('sheet').scrollTop = 0; };
@@ -53,6 +53,7 @@ function openArea(a) {
     part: A.g >= 100 ? '目盛りが満ちました。じっくりの1題で、占領に挑めます。' : `攻略の目盛り ${Math.floor(A.g)}%。満ちたら、じっくりの1題で占領に挑めます。`, none: 'まだ攻めていません。問題を解くと、攻略の目盛りが増えます。', soon: ql ? '2級の範囲の「土台」です。今は確認の問題だけがあり、準1級の問題は準備中です。' : '問題は準備中です。' }[st];
   const qs = Object.values(BANK.items).filter(q => q.a === a).map(q => S.q[q.id]).filter(Boolean), n = qs.reduce((t, q) => t + q.n, 0), ok = qs.reduce((t, q) => t + q.ok, 0), memo = BANK.memo[a];
   sheet(`<p class="state">${isle(a)}・${ST[st]}</p><h2>${D.name}</h2><p>${line}</p>${st === 'part' ? `<div class="bar"><i style="width:${A.g}%"></i></div>` : ''}${n ? `<p>これまで ${n}問に答えて、${ok}問正解</p>` : ''}
+    ${READ[a] ? `<button class="rdgo" data-act="rd:${a}">${store.get('rd.' + a) ? '解説の続きを読む' : '解説を読む'}<small>全${READ[a].length}ページ。図を動かしながら、初めから説明します</small></button>` : ''}
     ${memo ? `<div class="memo"><b>要点メモ</b><ul>${memo.map(x => `<li>${tx(x)}</li>`).join('')}</ul></div>` : ''}
     <p><a href="${D.link}" target="_blank" rel="noopener">${D.own ? 'とけたろうさんの記事を読む' : 'とけたろうさんの公式集を見る'}</a></p>
     <div class="dock">${ql ? `<div class="acts"><button class="go" data-act="s:${a}">さくっと<small>${st === 'soon' ? 'この土台を確かめる' : '5問'}</small></button>${Core.open(a) ? `<button class="go b" data-act="j:${a}">じっくり<small>1題</small></button>` : ''}<button class="x" data-act="x">閉じる</button></div>` : '<div class="acts"><button class="x" data-act="x" style="flex:1">閉じる</button></div>'}</div>`);
@@ -62,7 +63,7 @@ $('chart').addEventListener('keydown', e => { const g = e.target.closest('.t'); 
 $('sheet').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) { if (e.target === $('sheet') && $('sheet').dataset.kind !== 'hello') close('sheet'); return; }
   const [k, v] = b.dataset.act.split(/:(.*)/); close('sheet');
-  ({ s: () => startS(v), j: () => startJ(v), b: () => startB(v), t: startT, skip: () => { store.add({ y: 't' }); goMap(); }, h: () => startHold(v), drop: () => { store.add({ y: 'u', k: v }); goMap(); }, r: () => { const c = load('j'); if (c) resume(c); }, x: () => {} })[k]();
+  ({ s: () => startS(v), j: () => startJ(v), b: () => startB(v), t: startT, skip: () => { store.add({ y: 't' }); goMap(); }, h: () => startHold(v), rd: () => { const [a, n] = v.split(':'); openRead(a, n === undefined ? store.get('rd.' + a) || 0 : +n); }, drop: () => { store.add({ y: 'u', k: v }); goMap(); }, r: () => { const c = load('j'); if (c) resume(c); }, x: () => {} })[k]();
 });
 $('bS').onclick = () => { const c = load('s'); if (c) resume(c); else startS(); };
 $('bJ').onclick = () => { const c = load('j'); if (c) resume(c); else startJ(); };
@@ -279,8 +280,23 @@ function curve(x) {
 }
 $('term').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) bars(+b.dataset.b); else if (e.target === $('term') || e.target.closest('[data-x]')) close('term'); });
 $('term').addEventListener('input', e => { if (e.target.id === 'rng') curve(+e.target.value); });
-document.addEventListener('click', e => { const w = e.target.closest('.w[data-w]'); if (w) card(w.dataset.w); });
-document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.w[data-w]')) { e.preventDefault(); card(e.target.dataset.w); } });
+document.addEventListener('click', e => { const w = e.target.closest('.w[data-w]'); if (w) card(w.dataset.w, !s); });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.w[data-w]')) { e.preventDefault(); card(e.target.dataset.w, !s); } });
+
+/* ---------- 解説 ---------- */
+let rd = null;                                               // 開いている解説 [領地, ページ]
+function openRead(a, n) {
+  const l = READ[a], c = l[n = Math.max(0, Math.min(l.length - 1, n))]; rd = [a, n]; store.put('rd.' + a, n);
+  $('rdp').innerHTML = l.map((_, i) => `<i class="${i === n ? 'now' : i < n ? 'ok' : ''}">${i + 1}</i>`).join('');
+  $('rdk').textContent = `${AREAS[a].name}の解説`; $('rdh').textContent = c.t; $('rdb').innerHTML = tx(c.b);
+  $('rdb').querySelectorAll('[data-fig]').forEach(f => c.figs[f.dataset.fig](f));
+  $('rd0').disabled = !n; $('rd1').textContent = n < l.length - 1 ? '次へ' : 'さくっとで確かめる';
+  still(); show('read'); scrollTo(0, 0);
+}
+$('rd0').onclick = () => openRead(rd[0], rd[1] - 1);
+$('rd1').onclick = () => { const [a, n] = rd; if (n < READ[a].length - 1) return openRead(a, n + 1); store.put('rd.' + a, 0); startS(a); };
+$('rdx').onclick = () => { goMap(); openArea(rd[0]); };
+$('rdt').onclick = () => sheet(`<h2>目次</h2><ul class="list" style="margin-top:12px">${READ[rd[0]].map((c, i) => `<li><button data-act="rd:${rd[0]}:${i}">${i + 1}　${c.t}</button></li>`).join('')}</ul><div class="acts"><button class="x" data-act="x" style="flex:1">閉じる</button></div>`);
 
 /* ---------- メモ ---------- */
 // 1本の線は [x, y, x, y, …]、'c' は全部消した印。描いたときの幅 pw を覚え、違う幅の画面では拡大・縮小する

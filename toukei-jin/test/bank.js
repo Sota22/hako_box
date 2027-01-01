@@ -1,7 +1,7 @@
 // 問題データの検査。 node toukei-jin/test/bank.js [領地id …]
 const fs = require('fs'), path = require('path'), load = require('./load');
 const only = process.argv.slice(2);
-const { BANK, AREAS, make, variants, tx, numOk, tolOf } = load(only.length ? only : null);
+const { BANK, AREAS, READ, make, variants, tx, numOk, tolOf } = load(only.length ? only : null);
 const errs = [], E = (id, m) => errs.push(`${id}: ${m}`);
 const check = {};
 for (const f of fs.readdirSync(path.join(__dirname, 'check'))) if (!only.length || only.includes(path.basename(f, '.js'))) Object.assign(check, require('./check/' + f));
@@ -85,6 +85,12 @@ for (const id in BANK.items) {
     } else cmp(at, q, r);
   }
 }
+// 解説。使える印が問題より多いので、それを除いてから文字を調べる
+if (!only.length) for (const a in READ) READ[a].forEach((c, i) => {
+  const id = `解説 ${a} の${i + 1}`; if (!AREAS[a] || !c.t) E(id, '領地か題がない');
+  text(id, '本文', c.b.replace(/<\/?(h3|ul|ol|li|figure|figcaption)( [^<>]*)?>/g, ''));
+  for (const m of c.b.matchAll(/data-fig="(\w+)"/g)) if (typeof c.figs[m[1]] !== 'function') E(id, '図がない: ' + m[1]);
+});
 for (const t in BANK.terms) { const w = BANK.terms[t], id = 'カード「' + t + '」'; text(id, '本文', w.b.replace(/<\/?[a-z][^>]*>/g, '')); if (!w.t || !w.q) { E(id, 't か q がない'); continue; } answer(id, w.q, 3); text(id, '解説', w.q.ex); if (w.fig) { const f = w.fig, xs = f.k === 'bars' ? f.xs : [f.lo, f.x0, f.hi]; xs.forEach(x => { if (!Number.isFinite(f.f(x))) E(id, '図の高さが数でない'); text(id, '図の説明', f.say(x)); }); } }
 for (const a in cnt) {
   const c = cnt[a], A = AREAS[a]; if (!A) { E(a, '領地がない'); continue; }

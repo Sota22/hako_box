@@ -1,6 +1,6 @@
 // 実際の画面で遊ばせる検査。先に build.js を動かす。 node toukei-jin/test/ui.js [検査名の一部]
 const { chromium } = require('playwright'), assert = require('assert'), path = require('path'), load = require('./load');
-const { BANK, make, variants, tx, F, Core, AREAS } = load(), PAGE = path.join(__dirname, '../dist/toukei-jin.html'), SHOT = process.env.SHOT;
+const { BANK, READ, make, variants, tx, F, Core, AREAS } = load(), PAGE = path.join(__dirname, '../dist/toukei-jin.html'), SHOT = process.env.SHOT;
 const T0 = new Date(2027, 0, 20, 12).getTime(), DAY = 864e5;
 let n = 0; const ev = (d, o) => ({ i: 'seed00:' + String(n++).padStart(5, '0'), t: T0 + d * DAY + n, ...o });
 const FULL = a => ['5', '6', '7', '8', '9', '1', '2', '3', '4'].flatMap(k => [ev(-3, { y: 's', q: `${a}-s${k}`, v: 0, r: 1, h: 0, p: 'a' })]), TAKE = (a, d = 0) => ev(d, { y: 'j', q: a + '-j1', v: 0, rs: [1, 1, 1], h: 0, w: 1, cap: 1 });
@@ -113,6 +113,21 @@ const tests = {
       for (const a of ['suitei1', 'bunpu0', 'kaiki3']) { await p.click(`[data-id=${a}]`); await fits(p, a); await p.click('#sheet [data-act=x]'); }
       await p.click('#bJ'); await fits(p, '対局'); await p.click('#memob'); await fits(p, 'メモ'); if (SHOT) await p.screenshot({ path: `${SHOT}/w${w}memo.png` }); await p.click('#mb'); await p.click('#calcb'); await fits(p, '電卓'); await p.click('#cx'); await rest(p, 'j', k => k % 2 > 0); await fits(p, '結果'); await p.click('#back'); await p.click('#bR'); await fits(p, '記録'); await done(p);
     }
+  },
+  async '解説: 図を動かし、続きから読み、最後はさくっとへ'() {
+    const p = await open(seed([ev(-9, { y: 't' })]), { w: 320 }), N = READ.model2.length, wide = () => p.$$eval('#rdb *', l => l.filter(e => !e.closest('svg') && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 2).map(e => e.tagName + e.textContent.slice(0, 20))); await p.click('[data-id=model2]'); await p.click('.rdgo');
+    for (let n = 1; n <= N; n++) {
+      assert.match(await p.textContent('#rdb'), /./); assert.equal(await p.$$eval('#rdb [data-fig]', l => l.filter(f => !f.querySelector('svg')).length), 0);
+      for (const b of await p.$$('#rdb .rbs button')) for (let i = 0; i < 4; i++) await b.click(); await fits(p, '解説' + n); assert.deepEqual(await wide(), []); assert.doesNotMatch(await p.textContent('#rdb'), /NaN|undefined/);
+      if (n === 6) for (let i = 0; i < 40; i++) {                 // 画面の数字だけで、高さの比を計算し直せる
+        await p.click('#rdb .rbs .p'); const t = await p.textContent('#rdb .say'), m = /r=([\d.]+)÷([\d.]+)≒([\d.]+)/.exec(t.replace(/\s/g, '')); if (m) assert.ok(Math.abs(m[1] / m[2] - m[3]) <= 0.00501, t);
+        const u = /u=([\d.]+)。r≒([\d.]+)(以下|より大きい)/.exec(t.replace(/\s/g, '')); if (u) assert.equal(+u[1] <= +u[2], u[3] === '以下', t);
+      }
+      if (n === 6) { for (let i = 0; i < 12; i++) await p.click('#rdb .rbs button:text-is("1000歩")'); const m = +/平均は ([\d.]+)/.exec(await p.textContent('#rdb .say'))[1]; assert.ok(Math.abs(m - 0.5625) < 0.03, 'MH法の記録の平均 ' + m); }
+      if (n === 3) { await p.click('#rdb .w'); assert.match(await p.textContent('#term .acts'), /閉じる/); await p.click('#term [data-x]'); await reload(p); await p.click('[data-id=model2]'); assert.match(await p.textContent('.rdgo'), /続き/); await p.click('.rdgo'); assert.equal(await p.textContent('#rdp .now'), '3'); await p.click('#rdx'); assert.ok(await p.isVisible('.rdgo')); await p.click('.rdgo'); await p.click('#rdt'); await p.click('[data-act="rd:model2:2"]'); }
+      await p.click('#rd1');
+    }
+    assert.ok(await p.isVisible('#play')); await rest(p, 's'); await done(p);
   },
   async 'どの問題とカードの文字も、幅320pxに収まる'() {
     const p = await open({ }, { w: 320 }), L = [], add = (id, w, h) => h && L.push([id, w, h]);
