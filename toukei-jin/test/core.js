@@ -52,6 +52,13 @@ const tests = {
   'ヒントで正解した問題は、3日後にもう一度出る'() {
     const e = [ev(0, S(A + '-s5', 1, 1))]; assert.ok(!at(e, 2).rev[A + '-s5'] || at(e, 2).rev[A + '-s5'] > at(e, 2).day); assert.ok(at(e, 3).rev[A + '-s5'] <= at(e, 3).day); assert.ok(!at([...e, ev(3, S(A + '-s5'))], 3).rev[A + '-s5']);
   },
+  'じっくりをヒントで解いた題は、守りは据え置きで、3日後にもう一度出る'() {
+    const t = [ev(0, J(A + '-j1')), ev(1, J(A + '-j2', [1, 1, 1], 0, 1, 0))], a0 = at(t, 1).areas[A]; assert.equal(a0.iv, 1);
+    const e = [...t, ev(4, J(A + '-j3', [1, 1, 1], 1, 1, 0))], s = at(e, 4); assert.equal(s.areas[A].iv, 1); assert.equal(s.redo[A + '-j3'].due, s.day + 3);
+    assert.equal(Core.pickJ(at(e, 7), Math.random).id, A + '-j3'); assert.ok(!at([...e, ev(7, J(A + '-j3', [1, 1, 1], 0, 1, 0))], 7).redo[A + '-j3']);
+  },
+  '通しで間違えた直後の見直しで全部合っても、翌日にもう一度出る'() { const q = A + '-j1', e = [ev(0, J(q, [0], 0, 1, 0)), ev(0, { ...J(q, [1, 1, 1], 0, 1, 0), only: [0, 1, 2] })]; assert.ok(at(e, 0).redo[q]); assert.equal(Core.pickJ(at(e, 1), Math.random).id, q); },
+  '持ち帰り中の題は、じっくりに出ない'() { const q = A + '-j1', e = [ev(0, J(q, [1, 0, 1], 0, 1, 0)), ev(1, { y: 'k', q, v: 0, ses: {} })]; for (let n = 0; n < 60; n++) assert.notEqual(Core.pickJ(at(e, 1), Math.random, A).id, q); },
   '「わからない」は不正解より下がらず、ヒントつきの正解は伸びが小さい'() {
     const th = (r, h = 0) => at([ev(0, S(A + '-s5', r, h))], 0).areas[A].th, z = at([], 0).areas[A].th;
     assert.ok(th(0) < th(2) && th(2) < z); assert.ok(z < th(1, 1) && th(1, 1) < th(1));

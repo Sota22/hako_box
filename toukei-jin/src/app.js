@@ -6,7 +6,10 @@ const isle = a => REGIONS[AREAS[a].region].name + 'の島', own = st => st === '
 const shuf = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 let S, s = null, shown = 'map', fresh = [], toastT;                 // S: 今の状態、s: いま開いている対局
 const calcS = () => (S = Core.replay(store.ev, Date.now()));
-const show = id => { shown = id; for (const k of ['map', 'play', 'end', 'rec']) $(k).hidden = k !== id; scrollTo(0, 0); };
+// 画面が切り替わった直後は、押しても反応させない。続けて2回押したときに、次の画面のボタンまで押さないため
+let hush = 0; const still = () => (hush = performance.now() + (window.TJ_HUSH === undefined ? 350 : window.TJ_HUSH));
+document.addEventListener('click', e => { if (performance.now() < hush) { e.stopPropagation(); e.preventDefault(); } }, true);
+const show = id => { if (id !== shown) still(); shown = id; for (const k of ['map', 'play', 'end', 'rec']) $(k).hidden = k !== id; scrollTo(0, 0); };
 const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => ($('toast').hidden = true), 3800); };
 const close = id => { if ($(id).open) $(id).close(); };
 const sheet = (h, kind = '') => { $('sheet').innerHTML = h; $('sheet').dataset.kind = kind; if (!$('sheet').open) $('sheet').showModal(); $('sheet').scrollTop = 0; };
@@ -59,25 +62,37 @@ $('chart').addEventListener('keydown', e => { const g = e.target.closest('.t'); 
 $('sheet').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) { if (e.target === $('sheet') && $('sheet').dataset.kind !== 'hello') close('sheet'); return; }
   const [k, v] = b.dataset.act.split(/:(.*)/); close('sheet');
-  ({ s: () => startS(v), j: () => startJ(v), b: () => startB(v), t: startT, skip: () => { store.add({ y: 't' }); goMap(); }, h: () => startHold(v), drop: () => { store.add({ y: 'u', k: v }); goMap(); }, x: () => {} })[k]();
+  ({ s: () => startS(v), j: () => startJ(v), b: () => startB(v), t: startT, skip: () => { store.add({ y: 't' }); goMap(); }, h: () => startHold(v), drop: () => { store.add({ y: 'u', k: v }); goMap(); }, r: () => { const c = load('j'); if (c) resume(c); }, x: () => {} })[k]();
 });
 $('bS').onclick = () => { const c = load('s'); if (c) resume(c); else startS(); };
 $('bJ').onclick = () => { const c = load('j'); if (c) resume(c); else startJ(); };
-$('bB').onclick = () => sheet(`<h2>ボス戦</h2><p>本番と同じ長さの問題を、ヒントも言葉のカードもなしで解きます。メモと電卓は使えます。勝つと、島に城が建ちます。</p><ul class="list" style="margin-top:12px">${Object.values(REGIONS).filter(r => Core.bossesOf(r.id).length).map(r => {
+$('bB').onclick = () => sheet(`<h2>ボス戦</h2><p>本番と同じ長さの問題を、ヒントも言葉のカードもなしで解きます。メモと電卓は使えます。勝つと、島に城が建ちます。</p><ul class="list" style="margin-top:12px">${(c => (c && c.m === 'b' ? `<li><button data-act="r">途中のボス戦の続き<small>${BANK.items[c.q].name}</small></button></li>` : ''))(load('j'))}${Object.values(REGIONS).filter(r => Core.bossesOf(r.id).length).map(r => {
   const p = r.areas.filter(Core.open), need = Math.ceil(p.length / 2), on = Core.bossOpen(S, r.id);
   return `<li><button data-act="b:${r.id}" ${on ? '' : 'disabled'}>${r.name}の島${S.castles[r.id] ? '（城あり）' : ''}<small>${on ? '挑めます。目安は3分、長くかかっても続けられます' : `公開中の${p.length}領地のうち${need}つを占領すると挑めます`}</small></button></li>`; }).join('')}</ul><div class="acts"><button class="x" data-act="x" style="flex:1">閉じる</button></div>`);
-$('bH').onclick = () => sheet(`<h2>持ち帰った問題</h2><p>メモごと残っています。スマホで持ち帰り、家のパソコンで続きを解くこともできます。</p><ul class="list" style="margin-top:12px">${Object.values(S.holds).reverse().map(e => `<li><button data-act="h:${safe(e.i)}">${BANK.items[e.q].name}<small>${AREAS[BANK.items[e.q].a].name}・${S.day - Core.dayOf(e.t) ? `${S.day - Core.dayOf(e.t)}日前` : '今日'}</small></button></li>`).join('')}</ul><div class="acts"><button class="x" data-act="x" style="flex:1">閉じる</button></div>`);
+$('bH').onclick = () => sheet(`<h2>持ち帰った問題</h2><p>メモごと残っています。スマホで持ち帰り、家のパソコンで続きを解くこともできます。</p><ul class="list" style="margin-top:12px">${Object.values(S.holds).reverse().map(e => `<li><button data-act="h:${safe(e.i)}">${BANK.items[e.q].name}<small>${e.ses && e.ses.m === 'b' ? 'ボス戦・' : ''}${AREAS[BANK.items[e.q].a].name}・${S.day - Core.dayOf(e.t) ? `${S.day - Core.dayOf(e.t)}日前` : '今日'}</small></button></li>`).join('')}</ul><div class="acts"><button class="x" data-act="x" style="flex:1">閉じる</button></div>`);
 const hello = () => sheet(`<h2>ようこそ、統計の陣へ</h2><p>準1級の範囲を39の領地に分けた、陣取りのゲームです。</p><div class="memo"><ul><li><b>さくっと</b>：書かずに答えられる5問。電車で3分。</li><li><b>じっくり</b>：メモに書いて考える1題。時間制限はありません。</li><li>放っておいた領地は、忘れたころに奪われそうになります。問題を解いて守ってください。</li></ul></div><p>はじめに10問の腕試しをすると、実力に合う問題から始まります。分からない問題は「わからない」で構いません。</p><div class="acts"><button class="go" data-act="t">腕試しを始める<small>10問・約5分</small></button><button class="x" data-act="skip">飛ばす</button></div>`, 'hello');
 
 /* ---------- 対局 ---------- */
 // s = { m: s さくっと / t 腕試し / j じっくり / b ボス, cards, n, looked: 調べた言葉, t0, sec, … } j と b は q・v・md・only・cap・ink も持つ
 const slot = m => (m === 's' || m === 't' ? 's' : 'j');
-const keep = () => { if (s && !s.done) store.put('cur.' + slot(s.m), s); };
-const good = x => { try { return x && Array.isArray(x.cards) && x.cards.length > x.n && x.cards.every(c => c.k === 'w' ? BANK.terms[c.w] : c.k === 'q' ? BANK.items[c.id] : c.k === 'st' ? make(x.q, x.v).steps[c.i] : BANK.items[x.q]) ? x : null; } catch { return null; } };
+// 別のタブで同じ対局が先へ進んだり、終わったりしていたら、古い内容で上書きしない。sid は対局の印、up は書いた時刻
+const stale = () => { const c = s && s.up && store.get('cur.' + slot(s.m)); return !!(s && s.up) && (!c || c.sid !== s.sid || c.up > s.up); };
+const keep = () => { if (!s || s.done || stale()) return; s.sid ||= Math.random().toString(36).slice(2); s.up = Math.max(Date.now(), (s.up || 0) + 1); store.put('cur.' + slot(s.m), s); };
+const leave = () => { s = null; line = null; ['memo', 'calc', 'term'].forEach(close); goMap(); toast('この問題は、別の画面で先に進んでいます。'); };
+// 問題を直した後でも、途中の対局を開けるようにする。選択肢の数や答え方が変わっていたら、配り直す
+function fit(x) {
+  for (const c of x.cards) {
+    const q = qOf(c, x), n = q.ng ? q.ng.length : 0;
+    if (q.num !== undefined ? !c.o : c.o && c.o.includes(0) && c.o.every(i => i <= n)) continue;
+    if (q.num !== undefined) { delete c.o; if (c.r !== null) c.pick = ''; } else { c.o = shuf([0, 1, 2, 3].filter(i => i <= n)); if (c.r !== null) c.pick = c.r === 1 ? 0 : c.r === 0 ? 1 : null; }
+  }
+  return x;
+}
+const good = x => { try { return x && Array.isArray(x.cards) && x.cards.length > x.n && x.cards.every(c => c.k === 'w' ? BANK.terms[c.w] : c.k === 'q' ? BANK.items[c.id] : c.k === 'st' ? make(x.q, x.v).steps[c.i] : BANK.items[x.q]) ? fit(x) : null; } catch { return null; } };
 const load = k => good(store.get('cur.' + k));
 const drop = x => store.put('cur.' + slot(x.m), null);
-const whole = () => make(s.q, s.v);
-const qOf = c => (c.k === 'w' ? { ...BANK.terms[c.w].q, h: [] } : c.k === 'q' ? make(c.id, c.v) : c.k === 'st' ? whole().steps[c.i] : whole());
+const whole = (x = s) => make(x.q, x.v);
+const qOf = (c, x = s) => (c.k === 'w' ? { ...BANK.terms[c.w].q, h: [] } : c.k === 'q' ? make(c.id, c.v) : c.k === 'st' ? whole(x).steps[c.i] : whole(x));
 const deal = c => { const q = qOf(c); c.h = 0; c.r = null; if (q.num === undefined) c.o = shuf([0, ...shuf(q.ng.map((_, i) => i + 1)).slice(0, c.k === 'all' && s.m === 'b' ? 4 : 3)]); return c; };
 const begin = x => { s = { n: 0, looked: [], t0: Date.now(), sec: 0, ...x }; s.cards.forEach(c => { if (c.r === undefined) deal(c); }); keep(); resume(s); };
 const resume = x => { s = x; val = ''; show('play'); ask(); };
@@ -86,15 +101,31 @@ const cardS = c => (c.w ? { k: 'w', w: c.w, p: 'r' } : { k: 'q', id: c.id, v: c.
 
 function startS(a) { calcS(); begin({ m: 's', a, cards: Core.pickS(S, Math.random, a || undefined).map(cardS) }); }
 function startT() { calcS(); begin({ m: 't', cards: Core.pickTest(S, Math.random).map(cardS) }); }
-// 途中のじっくりがあるときは、消さずに持ち帰りへ移す
-function aside() { const c = load('j'); if (!c) return; if (c.m === 'j') { toHold(c); toast('途中だった1題は、持ち帰りに移しました。'); } drop(c); }
+// 途中のじっくりやボス戦があるときは、消さずに持ち帰りへ移す
+function aside() { const c = load('j'); if (!c) return; toHold(c); toast('途中だった1題は、持ち帰りに移しました。'); drop(c); }
 function startJ(a) { aside(); calcS(); const p = Core.pickJ(S, Math.random, a || undefined); s = { q: p.id, v: p.v }; begin({ m: 'j', ...s, md: p.mode, cap: p.cap, only: p.only, ink: [], cards: p.mode === 'step' ? steps(p.only) : [{ k: 'all' }] }); }
 function startB(r) { aside(); calcS(); const p = Core.pickB(S, Math.random, r); begin({ m: 'b', q: p.id, v: p.v, md: 'whole', ink: [], cards: [{ k: 'all' }] }); }
-const HOLD = ['q', 'v', 'md', 'cap', 'only', 'cards', 'n', 'looked', 'sec', 'pw'];
-function toHold(x) { let ink = x.ink || []; while (JSON.stringify(ink).length > 4e4) ink = ink.map(l => (l === 'c' ? l : l.filter((_, i) => i < 2 || i % 4 < 2))).slice(1); store.add({ y: 'k', q: x.q, v: x.v, ses: Object.fromEntries(HOLD.map(k => [k, x[k]])), ink }); }
-function startHold(i) { const e = S.holds[i]; if (!e) return; const x = good({ m: 'j', t0: Date.now(), ink: e.ink || [], ...e.ses }); if (!x) { store.add({ y: 'u', k: i }); toast('この問題は新しくなったため、開けませんでした。'); return goMap(); } aside(); store.add({ y: 'u', k: i }); s = x; keep(); resume(x); }
+const HOLD = ['m', 'q', 'v', 'md', 'cap', 'only', 'cards', 'n', 'looked', 'sec', 'pw', 'walk', 'hinted'];
+// 手書きの線から、形に効かない点を省く（両端を結ぶ直線からのずれが t より小さい点は捨てる）
+function thin(l, t) {
+  const n = l.length / 2, on = new Uint8Array(n), todo = [[0, n - 1]]; on[0] = on[n - 1] = 1;
+  while (todo.length) {
+    const [a, b] = todo.pop(), ax = l[2 * a], ay = l[2 * a + 1], dx = l[2 * b] - ax, dy = l[2 * b + 1] - ay, L = dx * dx + dy * dy; let far = t, at = 0;
+    for (let i = a + 1; i < b; i++) { const px = l[2 * i] - ax, py = l[2 * i + 1] - ay, k = L ? Math.max(0, Math.min(1, (px * dx + py * dy) / L)) : 0, d = Math.hypot(px - k * dx, py - k * dy); if (d > far) { far = d; at = i; } }
+    if (at) { on[at] = 1; todo.push([a, at], [at, b]); }
+  }
+  return l.filter((_, i) => on[i >> 1]);
+}
+// 持ち帰りの手書きは約4万字まで。消した分を除き、形を保ったまま点を減らす。それでも多いときだけ、古い線から捨てる
+function pack(ink) {
+  const all = ink.slice(ink.lastIndexOf('c') + 1), size = l => JSON.stringify(l).length; let out = all;
+  for (const t of [0.3, 0.4, 0.5, 0.6, 0.7, 0.85, 1, 1.25, 1.5]) { if (size(out) <= 4e4) break; out = all.map(l => thin(l, t)); }
+  while (size(out) > 4e4) out = out.slice(Math.ceil(out.length / 20)); return out;
+}
+function toHold(x) { store.add({ y: 'k', q: x.q, v: x.v, ses: Object.fromEntries(HOLD.map(k => [k, x[k]])), ink: pack(x.ink || []) }); }
+function startHold(i) { const e = S.holds[i]; if (!e) return; const x = good(JSON.parse(JSON.stringify({ m: 'j', t0: Date.now(), ink: e.ink || [], ...e.ses }))); if (!x) { store.add({ y: 'u', k: i }); toast('この問題は新しくなったため、開けませんでした。'); return goMap(); } aside(); store.add({ y: 'u', k: i }); s = x; keep(); resume(x); }
 
-$('hold').onclick = () => { toHold(s); drop(s); s = null; goMap(); toast('メモごと持ち帰りました。「持ち帰り」から、いつでも続けられます。'); };
+$('hold').onclick = () => { if (stale()) return leave(); toHold(s); drop(s); s = null; goMap(); toast('メモごと持ち帰りました。「持ち帰り」から、いつでも続けられます。'); };
 $('quit').onclick = () => { keep(); s = null; goMap(); };
 
 let val = '';
@@ -106,6 +137,7 @@ function caseHtml(c) {
   return c.k === 'st' ? `${t}<div class="want"><b>求めるもの：</b>${tx(q.q, plain())}</div>` : t;
 }
 function ask() {
+  still();
   const c = s.cards[s.n], J = isJ(), it = c.k === 'w' ? null : BANK.items[c.k === 'q' ? c.id : s.q];
   $('fb').hidden = true; $('tools').hidden = false;
   const name = it && AREAS[it.a].name;
@@ -144,14 +176,15 @@ $('body').addEventListener('click', e => {
   if (o && !o.disabled) answer(+o.dataset.i ? 0 : 1, +o.dataset.i);
   else if (k) key(k.dataset.k);
   else if (e.target.id === 'nok') submit();
-  else if (e.target.id === 'alt') { if (s.m === 'b') { store.add({ y: 'b', q: s.q, v: s.v, r: 2, sp: 1 }); s.walk = true; toast('ボス戦は終わりにして、一手ずつ見直します。'); } s.md = 'step'; s.cards = steps().map(deal); s.n = 0; val = ''; keep(); ask(); }
+  else if (e.target.id === 'alt') { if (s.m === 'b') { store.add({ y: 'b', q: s.q, v: s.v, r: 2, sp: 1 }); s.walk = true; toast('ボス戦は終わりにして、一手ずつ見直します。'); } if (s.cards[s.n].h) s.hinted = 1; s.md = 'step'; s.cards = steps().map(deal); s.n = 0; val = ''; keep(); ask(); }
 });
 const submit = () => answer(numOk(qOf(s.cards[s.n]), toNum(val)) ? 1 : 0, val);
 addEventListener('keydown', e => {
   if (shown !== 'play' || document.querySelector('dialog[open]') || !$('nv') || e.ctrlKey || e.metaKey) return;
-  const k = { Backspace: '⌫', '-': '−' }[e.key] || (/^[\d.]$/.test(e.key) ? e.key : ''); if (k) { e.preventDefault(); key(k); } else if (e.key === 'Enter' && !e.target.closest('button') && /\d/.test(val)) submit();
+  const k = { Backspace: '⌫', '-': '−' }[e.key] || (/^[\d.]$/.test(e.key) ? e.key : ''); if (k) { e.preventDefault(); key(k); } else if (e.key === 'Enter' && !e.target.closest('button') && /\d/.test(val)) { e.preventDefault(); submit(); }
 });
 function answer(r, pick) {
+  if (stale()) return leave();
   const c = s.cards[s.n]; if (c.r !== null) return; c.r = r; c.pick = pick; val = '';
   if (c.k === 'q') store.add({ y: 's', q: c.id, v: c.v, r, h: c.h ? 1 : 0, p: c.p });
   else if (c.k === 'w') store.add({ y: 'w', k: c.w, r: r === 1 ? 1 : 0 });
@@ -159,6 +192,7 @@ function answer(r, pick) {
   keep(); render(); feedback(c);
 }
 function feedback(c) {
+  still();
   const q = qOf(c), all = c.k === 'all', why = c.r === 0 && c.o ? q.ng[c.pick - 1][1] : '', last = s.n + 1 >= s.cards.length, walk = all && c.r !== 1 && q.steps;
   const nx = !last ? (c.k === 'st' ? '次の一手へ' : '次へ') : newWords().length ? '調べた言葉を思い出す' : '結果を見る';
   $('tools').hidden = true; $('fb').className = 'fb' + (c.r === 1 ? '' : ' ng');
@@ -169,6 +203,7 @@ function feedback(c) {
 }
 const newWords = () => s.looked.filter(w => BANK.terms[w] && !s.cards.some(c => c.w === w));
 function next() {
+  if (stale()) return leave();
   s.n++;
   if (s.n >= s.cards.length) {                              // 調べた言葉は新しい3つまで確かめ、残りは次のさくっとに回す
     const w = newWords(); w.slice(0, -3).forEach(k => store.add({ y: 'w', k, r: 0 })); s.looked = w.slice(-3);
@@ -186,7 +221,7 @@ function next() {
 function finish() {
   const x = s, chk = x.cards.filter(c => c.chk), A = x.cards.filter(c => !c.chk);
   if (x.m === 'j' || x.walk) {
-    const all = A.filter(c => c.k === 'all'), st = A.filter(c => c.k === 'st'), h = A.some(c => c.h) ? 1 : 0, w = chk.every(c => c.r === 1) ? 1 : 0, base = { y: 'j', q: x.q, v: x.v, h, w };
+    const all = A.filter(c => c.k === 'all'), st = A.filter(c => c.k === 'st'), h = x.hinted || A.some(c => c.h) ? 1 : 0, w = chk.every(c => c.r === 1) ? 1 : 0, base = { y: 'j', q: x.q, v: x.v, h, w };
     if (x.m === 'j' && all.length) store.add({ ...base, rs: [all[0].r], cap: x.cap ? 1 : 0 });
     if (st.length) store.add({ ...base, rs: st.map(c => c.r), cap: !x.walk && x.cap ? 1 : 0, ...(x.walk || x.only ? { only: st.map(c => c.i) } : {}) });
   }
@@ -199,10 +234,10 @@ function finish() {
     const p = B.areas[a], q = S.areas[a], n = AREAS[a].name, b0 = Core.statusOf(B, a), left = q.due - S.day;
     if (AREAS[a].base && !Core.open(a)) continue;
     if (!p.own && q.own) { fresh.push(a); head = `${n}、<br>${p.lost ? '奪還！' : '占領！'}`; F_.push([n, `${p.lost ? '取り返しました' : '占領しました'}<small>次の復習は${left}日後です。</small>`]); }
-    else if (b0 === 'warn') { const win = q.due > S.day && q.iv >= p.iv; F_.push(['守り　' + n, win ? `守りました<small>次の復習は${left}日後です。${q.iv === p.iv && p.iv < 4 ? 'ヒントを使ったので、間隔は変わりません。' : ''}</small>` : `守りが弱くなりました<small>まだ奪われてはいません。${Math.max(1, left)}日後にもう一度出ます。</small>`]); }
-    else if (q.lost) F_.push([n, `取り返すまで、あと${2 - q.back}問`]);
+    else if (q.lost) F_.push([n, `${p.own ? '奪われていました<small>' : ''}取り返すまで、あと${2 - q.back}問${p.own ? 'です。</small>' : ''}`]);
+    else if (b0 === 'warn') { const win = q.iv >= p.iv; if (q.due !== p.due || q.iv !== p.iv) F_.push(['守り　' + n, win ? `守りました<small>次の復習は${left}日後です。${q.iv === p.iv && p.iv < 4 ? 'ヒントを使ったので、間隔は変わりません。' : ''}</small>` : `守りが弱くなりました<small>まだ奪われてはいません。${Math.max(1, left)}日後にもう一度出ます。</small>`]); }
     else if (!q.own) {
-      const why = x.cap && !x.walk && x.m === 'j' ? (A.some(c => c.h) ? 'ヒントを使ったので、占領は次の機会に持ち越しです。' : A.filter(c => c.r !== 1).length > (x.md === 'whole' ? 0 : 1) ? '占領の条件は、ミス1手以内です。次は別の問題で挑めます。' : 'まだ思い出せない言葉があったので、占領は次の機会に持ち越しです。') : q.g >= 100 && p.g < 100 ? '目盛りが満ちました。次は、じっくりの1題で占領に挑めます。' : '';
+      const why = x.cap && !x.walk && x.m === 'j' ? (x.hinted || A.some(c => c.h) ? 'ヒントを使ったので、占領は次の機会に持ち越しです。' : A.filter(c => c.r !== 1).length > (x.md === 'whole' ? 0 : 1) ? '占領の条件は、ミス1手以内です。次は別の問題で挑めます。' : 'まだ思い出せない言葉があったので、占領は次の機会に持ち越しです。') : q.g >= 100 && p.g < 100 ? '目盛りが満ちました。次は、じっくりの1題で占領に挑めます。' : '';
       if (q.g > p.g || why) F_.push(['攻め　' + n, `目盛り ${Math.floor(p.g)}% → ${Math.floor(q.g)}%<span class="bar"><i style="width:${q.g}%"></i></span>${why ? `<small>${why}</small>` : ''}`]);
     }
   }
@@ -251,11 +286,13 @@ document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 
 // 1本の線は [x, y, x, y, …]、'c' は全部消した印。描いたときの幅 pw を覚え、違う幅の画面では拡大・縮小する
 let line = null; const ink = $('ink'), g2 = ink.getContext('2d');
 const pen = k => { g2.strokeStyle = g2.fillStyle = '#10263d'; g2.lineWidth = 2.4 * k; g2.lineCap = g2.lineJoin = 'round'; g2.beginPath(); };
-const scale = () => (s.pw ? ink.getBoundingClientRect().width / s.pw : 1);
+// 別の大きさの画面で書いたメモは、右端と下端まで入る倍率で見せる
+let zoom = 1;
+function fitInk(b) { let x = s.pw, y = 1; for (const o of s.ink.slice(s.ink.lastIndexOf('c') + 1)) for (let i = 0; i < o.length; i += 2) { if (o[i] > x) x = o[i]; if (o[i + 1] > y) y = o[i + 1]; } return Math.min(b.width / x, b.height / y); }
 function paint() {
   const d = Math.min(devicePixelRatio || 1, 3), b = ink.getBoundingClientRect(); if (!b.width || !s) return;
   if (!s.pw || !s.ink.length) s.pw = b.width;
-  const k = scale(); ink.width = Math.round(b.width * d); ink.height = Math.round(b.height * d); g2.setTransform(d * k, 0, 0, d * k, 0, 0);
+  const k = zoom = fitInk(b); ink.width = Math.round(b.width * d); ink.height = Math.round(b.height * d); g2.setTransform(d * k, 0, 0, d * k, 0, 0);
   for (const o of s.ink.slice(s.ink.lastIndexOf('c') + 1)) stroke(o); memoBtns();
 }
 function stroke(p) {
@@ -264,7 +301,7 @@ function stroke(p) {
   g2.moveTo(x(0), y(0)); for (let i = 1; i < n - 1; i++) g2.quadraticCurveTo(x(i), y(i), (x(i) + x(i + 1)) / 2, (y(i) + y(i + 1)) / 2); g2.lineTo(x(n - 1), y(n - 1)); g2.stroke();
 }
 function memoBtns() { const l = s.ink, on = l.length && l[l.length - 1] !== 'c'; $('mu').disabled = !l.length; $('mc').disabled = !on; $('ph').hidden = !!(on || line); }
-const pt = e => { const b = ink.getBoundingClientRect(), k = scale(); return [Math.round((e.clientX - b.left) / k * 2) / 2, Math.round((e.clientY - b.top) / k * 2) / 2]; };
+const pt = e => { const b = ink.getBoundingClientRect(), k = zoom; const at = (v, max) => Math.round(Math.max(0, Math.min(max, v)) / k * 2) / 2; return [at(e.clientX - b.left, b.width), at(e.clientY - b.top, b.height)]; };
 ink.addEventListener('pointerdown', e => { if (line || e.button > 0) return; e.preventDefault(); line = pt(e); line.id = e.pointerId; try { ink.setPointerCapture(e.pointerId); } catch { /* 取れなくても書ける */ } memoBtns(); });
 ink.addEventListener('pointermove', e => {
   if (!line || e.pointerId !== line.id) return; const c = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
@@ -278,16 +315,16 @@ $('mb').onclick = () => close('memo'); $('mk').onclick = () => $('calcb').onclic
 addEventListener('resize', () => { if ($('memo').open) paint(); });
 
 /* ---------- 電卓（普通電卓と同じく、押した順に計算する） ---------- */
-let acc = null, op = null, cur = '0', fr = true;
+let acc = null, op = null, cur = '0', fr = true, got = false;      // fr: 次の数字で打ち直す、got: 計算に使う数が入っている
 $('ck').innerHTML = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', '.', '=', '+', '√', 'C'].map(k => `<button data-c="${k}">${k}</button>`).join('');
 const fmt = x => (Number.isFinite(x) ? String(+x.toPrecision(10)).replace('-', '−') : 'エラー');
 const calc = () => { const b = toNum(cur); return op === '+' ? acc + b : op === '−' ? acc - b : op === '×' ? acc * b : acc / b; };
 $('ck').onclick = e => {
   const k = e.target.dataset.c; if (!k) return;
-  if (/[\d.]/.test(k)) { if (fr) { cur = k === '.' ? '0.' : k; fr = false; } else if (!(k === '.' && cur.includes('.')) && cur.length < 11) cur = cur === '0' && k !== '.' ? k : cur + k; }
-  else if (k === 'C') { acc = op = null; cur = '0'; fr = true; }
-  else if (k === '√') { cur = fmt(Math.sqrt(toNum(cur))); fr = true; }
-  else { if (op && !fr) cur = fmt(calc()); acc = toNum(cur); op = k === '=' ? null : k; fr = true; }
+  if (/[\d.]/.test(k)) { got = true; if (fr) { cur = k === '.' ? '0.' : k; fr = false; } else if (!(k === '.' && cur.includes('.')) && cur.length < 11) cur = cur === '0' && k !== '.' ? k : cur + k; }
+  else if (k === 'C') { acc = op = null; cur = '0'; fr = true; got = false; }
+  else if (k === '√') { cur = fmt(Math.sqrt(toNum(cur))); fr = got = true; }
+  else { if (op && got) cur = fmt(calc()); acc = toNum(cur); op = k === '=' ? null : k; fr = true; got = false; }
   $('cd').textContent = cur;
 };
 $('calcb').onclick = () => { const o = !!s.cards[s.n].o; $('cuse').hidden = o; $('cx').style.flex = o ? '1' : ''; $('calc').showModal(); };
@@ -321,7 +358,7 @@ setInterval(() => { if (shown === 'play' && s && !document.hidden && $('fb').hid
 store.on(() => {                                            // 別の端末の記録が届いた
   if (shown !== 'map') return; const k = $('sheet').open && $('sheet').dataset.kind; goMap(); if (k === 'hello' && (S.placed || S.n)) close('sheet');
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { keep(); store.flush(); } else { store.wake(); if (shown === 'map') goMap(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { keep(); store.flush(); } else { store.wake(); if (shown === 'map') goMap(); else if (shown === 'play' && stale()) leave(); } });
 addEventListener('online', store.wake);
 goMap(); if (!S.placed && !S.n && !load('s')) hello();
 store.connect();

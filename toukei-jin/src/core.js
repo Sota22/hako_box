@@ -53,14 +53,15 @@ const Core = (() => {
         if (ok && e.h) S.rev[e.q] = day + 3; else if (ok) { if (day >= S.rev[e.q]) delete S.rev[e.q]; } else if (!test) S.rev[e.q] = day + 1;
       } else if (e.y === 'j' && Array.isArray(e.rs) && e.rs.length) {
         S.n++;
-        const whole = !e.only && e.rs.length === 1, miss = e.rs.filter(r => r !== 1).length, clean = !e.h && (whole || e.only ? !miss : miss <= 1);
+        const whole = !e.only && e.rs.length === 1, miss = e.rs.filter(r => r !== 1).length, good = whole || e.only ? !miss : miss <= 1, clean = good && !e.h;
         seen(e, day, !miss, e.only ? undefined : !miss && !e.h);
         for (const r of e.rs) up(A, DIF[it.lv] - (whole ? 0 : 0.5), 0.15, r, e.h, whole ? 1.3 : 0.5);
         if (!A.own && !A.lost) A.g = Math.min(100, A.g + (it.lv > 2 ? 35 : 30) * (1 - miss / e.rs.length) * (e.h ? 0.5 : 1) * (e.only ? 0.3 : 1));
         if (e.cap && !A.own && !A.lost) { if (clean && e.w !== 0) { A.own = true; A.iv = 0; A.due = day + 1; A.g = 100; A.fail = null; } else A.fail = e.q; }
-        else if (!e.only) win(A, day, clean, 0);
-        delete S.redo[e.q];
-        if (!whole && miss) { const idx = e.rs.map((r, i) => (r === 1 ? -1 : e.only ? e.only[i] : i)).filter(i => i >= 0); S.redo[e.q] = { only: idx, due: day + 1 }; }
+        else if (!e.only) win(A, day, good, e.h);
+        // 間違えた手は翌日、ヒントで解けた題は3日後にもう一度出す。通しで間違えた直後の見直しで全部合っても、翌日の分は残す
+        const idx = whole ? [] : e.rs.map((r, i) => (r === 1 ? -1 : e.only ? e.only[i] : i)).filter(i => i >= 0), old = S.redo[e.q];
+        if (miss) S.redo[e.q] = { only: idx, due: day + 1 }; else if (e.h && !e.only) S.redo[e.q] = { only: [], due: day + 3 }; else if (!e.only || !old || old.due <= day) delete S.redo[e.q];
       } else if (e.y === 'b') {
         S.n++; seen(e, day, e.r === 1);
         up(A, 0.8, 0, e.r, e.sp, 1.2);
@@ -126,11 +127,12 @@ const Core = (() => {
   }
 
   function pickJ(S, rnd, area) {
-    const redo = Object.entries(S.redo).filter(([id, r]) => r.due <= S.day && BANK.items[id] && (!area || BANK.items[id].a === area)).sort((a, b) => a[1].due - b[1].due)[0];
+    const held = new Set(Object.values(S.holds).map(h => h.q));             // 持ち帰り中の題は出さない
+    const redo = Object.entries(S.redo).filter(([id, r]) => r.due <= S.day && BANK.items[id] && !held.has(id) && (!area || BANK.items[id].a === area)).sort((a, b) => a[1].due - b[1].due)[0];
     const T = targets(S, true), a = area && list('j', area).length ? area : T[0]; if (!a) return null;
     const A = S.areas[a], cap = A.g >= 100 && !A.own && !A.lost;
-    if (redo && !cap) { const q = BANK.items[redo[0]], v = vOf(S, q.id, rnd), n = (make(q.id, v).steps || []).length, only = redo[1].only.filter(i => i < n); if (only.length) return { id: q.id, v, mode: 'step', cap: false, only }; }
-    let c = list('j', a).filter(q => q.lv > 1); const f = c.filter(q => q.id !== A.fail); if (cap && f.length) c = f;
+    if (redo && !cap) { const q = BANK.items[redo[0]], v = vOf(S, q.id, rnd), n = (make(q.id, v).steps || []).length, only = redo[1].only.filter(i => i < n); if (only.length) return { id: q.id, v, mode: 'step', cap: false, only }; if (!redo[1].only.length) return { id: q.id, v, mode: n && !(S.q[q.id] && S.q[q.id].all) ? 'step' : 'whole', cap: false, only: null }; }
+    let c = list('j', a).filter(q => q.lv > 1); for (const f of [c.filter(q => !held.has(q.id)), c.filter(q => !held.has(q.id) && !(cap && q.id === A.fail))]) if (f.length) c = f;
     const q = choose(S, c, rnd, 0.7), v = vOf(S, q.id, rnd), st = make(q.id, v).steps;
     return { id: q.id, v, mode: st && st.length && !(S.q[q.id] && S.q[q.id].all) ? 'step' : 'whole', cap, only: null };
   }

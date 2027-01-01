@@ -3,7 +3,7 @@
 html{background:var(--sea)}
 body{margin:0;background:var(--sea);color:#fff;color-scheme:light;font:500 16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 [hidden]{display:none!important}
-button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .app{max-width:480px;margin:auto;min-height:100svh;display:flex;flex-direction:column}
 h1,h2,p{margin:0}
@@ -109,13 +109,13 @@ sup,sub{font-size:.72em;line-height:0}
 .fb .go{width:100%;margin-top:12px;font-size:17px;min-height:50px}
 
 /* 結果 */
-#end{background:var(--sea);padding:24px 20px 18px;gap:16px}
+#end{background:var(--sea);padding:24px 20px 0;gap:16px}
 #end h2{font:400 40px/1.25 var(--brush)}
 .fact{display:grid;gap:10px;margin:0}
 .fact div{background:var(--deep);border-radius:12px;padding:12px 14px}
 .fact dt{font-size:14px;color:var(--foam)}.fact dd{margin:0;font-weight:900;font-size:18px;line-height:1.5}
 .fact dd small{display:block;font-weight:500;font-size:14px}
-#end .foot{margin-top:auto;padding:10px 0 0}
+#end .foot{margin-top:auto;padding:10px 0 16px}
 
 dialog{border:0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));margin:auto auto 0;width:100%;max-width:480px;border-radius:20px 20px 0 0;background:#fff;color:var(--ink);max-height:88svh;overflow:auto}
 dialog::backdrop{background:#0b2038a6}
