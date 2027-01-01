@@ -79,7 +79,7 @@ h1{font:400 34px/1.1 var(--brush)}
 sup,sub{font-size:.72em;line-height:0}
 /* 数式 */
 .m{font-family:"Times New Roman","Noto Serif","Zen Kaku Gothic New",serif;font-size:1.07em;word-break:keep-all}
-.m .op{margin:0 .18em}.m .tx{font-style:normal}.m .v{font-style:italic}
+.m.s{white-space:nowrap}.tb .m.s{white-space:normal}.m .op{margin:0 .18em}.m .tx{font-style:normal}.m .v{font-style:italic}
 .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.86em;line-height:1.25;margin:0 .12em}
 .fr>span:first-child{border-bottom:1.3px solid;padding:0 .2em}.fr>span:last-child{padding:0 .2em}
 .rt{white-space:nowrap}.rt>span{border-top:1.3px solid;padding:0 .12em 0 .05em}

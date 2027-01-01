@@ -89,6 +89,10 @@ const tests = {
     const e = [ev(0, J('suitei1-j2', [1, 0, 1, 1], 0, 1, 0))]; const p = Core.pickJ(at(e, 1), Math.random);
     assert.equal(p.id, 'suitei1-j2'); assert.deepEqual([...p.only], [1]); assert.notEqual(Core.pickJ(at(e, 0), Math.random).only?.length, 1, '当日は出さない');
   },
+  '準1級の問題が加わった土台でも、腕試しと土台の確認には2級の問題だけを使う'() {
+    const Y = load(['suitei1']), a = 'kakuritsu2'; Y.bank({ area: a, s: [1, 2, 1, 2, 2, 2].map((lv, i) => ({ id: `${a}-s${i + 1}`, lv, q: 'q', ok: 'o', ng, h: ['', ''], ex: '' })), j: [2, 2].map((lv, i) => ({ id: `${a}-j${i + 1}`, lv, name: 'n', q: 'q', ok: 'o', ng, h: ['', '', ''], ex: '' })) });
+    assert.ok(Y.Core.open(a)); const s = Y.Core.replay([], T0); for (let n = 0; n < 60; n++) for (const c of Y.Core.pickTest(s, Math.random)) if (c.id.startsWith(a)) assert.match(c.id, /-s[12]$/);
+  },
   '腕試しは土台5問と入口5問'() {
     const P = Core.pickTest(at([], 0), Math.random); assert.equal(P.length, 10); assert.equal(P.filter(c => AREAS[BANK.items[c.id].a].base).length, 5); assert.equal(new Set(P.map(c => c.id)).size, 10);
   },

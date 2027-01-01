@@ -141,7 +141,7 @@ function ask() {
   const c = s.cards[s.n], J = isJ(), it = c.k === 'w' ? null : BANK.items[c.k === 'q' ? c.id : s.q];
   $('fb').hidden = true; $('tools').hidden = false;
   const name = it && AREAS[it.a].name;
-  $('kind').textContent = c.k === 'w' ? `${c.chk ? '思い出しチェック' : '言葉の復習'}　${BANK.terms[c.w].t}` : !J ? `${AREAS[it.a].base && c.p === 'a' ? '土台' : KIND[c.p]}　${name}` : s.walk ? `一手ずつ見直し　${it.name}` : s.m === 'b' ? `ボス戦　${it.name}` : `${s.only ? 'つまずいた手の復習' : s.cap ? '占領に挑戦' : '攻め'}　${name}`;
+  $('kind').textContent = c.k === 'w' ? `${c.chk ? '思い出しチェック' : '言葉の復習'}　${BANK.terms[c.w].t}` : !J ? `${AREAS[it.a].base && c.p === 'a' && !Core.open(it.a) ? '土台' : KIND[c.p]}　${name}` : s.walk ? `一手ずつ見直し　${it.name}` : s.m === 'b' ? `ボス戦　${it.name}` : `${s.only ? 'つまずいた手の復習' : s.cap ? '占領に挑戦' : '攻め'}　${name}`;
   $('case').innerHTML = caseHtml(c); $('tip').hidden = !$('play').querySelector('.case .w') || c.k === 'w';
   $('hold').hidden = s.m !== 'j' || s.walk || c.k === 'w'; $('memob').hidden = $('calcb').hidden = !J || c.k === 'w'; $('hint').hidden = !qOf(c).h.length || s.m === 't';
   $('clock').hidden = s.m !== 'b' || s.walk; tick0();
@@ -211,7 +211,7 @@ function next() {
     if (s.n >= s.cards.length) return finish();
   }
   if (s.m === 't') {                                      // 腕試しは、直前の答えに応じて次の難しさを変える
-    const q = BANK.items[s.cards[s.n].id], lv = s.cards[s.n - 1].r === 1 ? 2 : 1, l = q ? Core.list('s', q.a).filter(x => x.lv === lv) : [];
+    const q = BANK.items[s.cards[s.n].id], lv = s.cards[s.n - 1].r === 1 ? 2 : 1, l = q ? (AREAS[q.a].base ? Core.kiso : a => Core.list('s', a))(q.a).filter(x => x.lv === lv) : [];
     if (q && q.lv !== lv && l.length) { const id = shuf(l)[0].id; s.cards[s.n] = deal({ k: 'q', id, v: Math.floor(Math.random() * variants(id)), p: 't' }); }
   }
   keep(); ask();

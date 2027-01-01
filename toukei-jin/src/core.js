@@ -6,6 +6,8 @@ const Core = (() => {
   // 日の番号。午前4時で日が変わる
   const dayOf = t => { const d = new Date(+t - 4 * 36e5); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
   const list = (k, a) => Object.values(BANK.items).filter(q => q.k === k && (!a || q.a === a));
+  // 土台の領地の s1 と s2 は、2級の確認問題。腕試しと、つまずいたときの土台の確認には、これだけを使う
+  const kiso = a => list('s', a).filter(q => /-s[12]$/.test(q.id));
   // 問題が最低限（さくっと5、じっくり2）ある領地だけを公開中とする
   const open = a => list('s', a).length >= 5 && list('j', a).length >= 2;
   const START = a => (AREAS[a].base ? -1 : -1.8);
@@ -113,7 +115,7 @@ const Core = (() => {
       ...Object.entries(S.rev).filter(([id, d]) => d <= S.day && BANK.items[id] && !used.has(id)).map(([id, d]) => [d, { id, p: 'r' }])].sort((a, b) => a[0] - b[0] || (b[1].w ? 1 : 0) - (a[1].w ? 1 : 0));
     if (rev.length) { const c = rev[0][1]; if (c.w) out.push(c); else put(BANK.items[c.id], 'r'); }
     const T = targets(S).filter(a => a !== area), main = area && list('s', area).length ? area : T[0];
-    if (!area && main) { const weak = AREAS[main].pre.filter(a => list('s', a).some(q => S.q[q.id] && !S.q[q.id].last && S.q[q.id].day < S.day && !S.rev[q.id])); if (weak.length) put(choose(S, list('s', weak[0]).filter(q => !used.has(q.id)), rnd), 'a'); }
+    if (!area && main) { const weak = AREAS[main].pre.filter(a => kiso(a).some(q => S.q[q.id] && !S.q[q.id].last && S.q[q.id].day < S.day && !S.rev[q.id])); if (weak.length) put(choose(S, kiso(weak[0]).filter(q => !used.has(q.id)), rnd), 'a'); }
     const other = T.filter(a => a !== main).slice(0, 2);
     while (out.length < 5) {
       const last = out.length === 4 && !area && other.length;      // 最後の1問は別の領地から。まとめて同じ所ばかりにしない
@@ -138,9 +140,9 @@ const Core = (() => {
   }
 
   function pickTest(S, rnd) {
-    const shuf = l => l.map(x => [rnd(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), one = (a, f) => pick(list('s', a).filter(f), rnd);
-    const base = shuf(Object.keys(AREAS).filter(a => AREAS[a].base && list('s', a).length)).slice(0, 5).map((a, i) => one(a, q => q.lv === (i % 2 ? 2 : 1)) || one(a, () => true));
-    const gate = shuf(Object.keys(AREAS).filter(a => open(a))).slice(0, 5).map(a => one(a, q => q.lv === 1));
+    const shuf = l => l.map(x => [rnd(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), one = (l, f) => pick(l.filter(f), rnd);
+    const base = shuf(Object.keys(AREAS).filter(a => AREAS[a].base && kiso(a).length)).slice(0, 5).map((a, i) => one(kiso(a), q => q.lv === (i % 2 ? 2 : 1)) || one(kiso(a), () => true));
+    const gate = shuf(Object.keys(AREAS).filter(a => open(a) && !AREAS[a].base)).slice(0, 5).map(a => one(list('s', a), q => q.lv === 1));
     return shuf([...base, ...gate].filter(Boolean)).map(q => ({ id: q.id, v: vOf(S, q.id, rnd), p: 't' }));
   }
 
@@ -148,5 +150,5 @@ const Core = (() => {
   const bossOpen = (S, r) => { const p = REGIONS[r].areas.filter(open); return p.length > 0 && bossesOf(r).length > 0 && p.filter(a => S.areas[a].own).length * 2 >= p.length; };
   const pickB = (S, rnd, r) => { const l = bossesOf(r).map(q => [S.q[q.id] ? S.q[q.id].day * 10 + S.q[q.id].n : 0, rnd(), q]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); return l.length ? { id: l[0][2].id, v: vOf(S, l[0][2].id, rnd) } : null; };
 
-  return { INT, dayOf, replay, statusOf, rankOf, pickS, pickJ, pickTest, pickB, bossOpen, bossesOf, mergeEv, open, list, graceOf, targets };
+  return { INT, dayOf, replay, statusOf, rankOf, pickS, pickJ, pickTest, pickB, bossOpen, bossesOf, mergeEv, open, list, kiso, graceOf, targets };
 })();

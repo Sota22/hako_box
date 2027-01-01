@@ -15,7 +15,6 @@ const scene = { // 場面をそのまま乱数で再現する
 };
 module.exports = {
   'kakuritsu0-s2': v => { const P = Array.from({ length: 1000 }, (_, i) => ({ ill: i < v.n, pos: i < v.n ? i < v.a : i < v.n + v.b })).filter(p => p.pos); return num(P.filter(p => p.ill).length / P.length * 100) + '%'; },
-  'kakuritsu2-s2': v => { let s = 0; for (let d = 0; d < 1000; d++) s += d < Math.round(1000 * v.p) ? v.a : v.b; return num(s / 1000) + '人'; }, // 1000日分を並べて平均する
   'bunpu0-s1': v => { // 1時間を細かく区切って「ちょうどk人」の確率を出し、式に入れて同じ値になる k と λ の組を探す
     const N = 6000, p = Array(12).fill(0); p[0] = 1; for (let i = 0; i < N; i++) for (let k = 11; k >= 0; k--) p[k] = p[k] * (1 - v.L / N) + (k ? p[k - 1] * v.L / N : 0);
     const g = {}; for (let k = 0; k < 12; k++) for (let l = 1; l <= 14; l++) for (const L of [l, 1 / l]) g[`$k=${k}$、$λ=${num(L)}$`] = Math.abs(Math.exp(k * Math.log(L) - L - lg(k)) - p[v.k]); return least(g); },

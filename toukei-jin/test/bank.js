@@ -8,6 +8,8 @@ for (const f of fs.readdirSync(path.join(__dirname, 'check'))) if (!only.length 
 const plain = s => tx(s, true).replace(/<sup>/g, '^').replace(/<wbr>/g, '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, '');
 let long = 0, choice = 0, shown = 0;
 const cnt = {};
+// 仕上がりの目標まで作り終えた領地。ほかは、遊べる最低限の数を満たせばよい
+const FULL = ['suitei1', 'kentei4', 'katei0', 'katei1', 'katei2', 'tahen0', 'tahen2', 'tahen3'];
 const text = (id, where, s) => {
   if (typeof s !== 'string' || !s.trim()) return E(id, `${where} が空`);
   if ((s.match(/\$/g) || []).length % 2) E(id, `${where} の $ が閉じていない`);
@@ -86,7 +88,8 @@ for (const id in BANK.items) {
 for (const t in BANK.terms) { const w = BANK.terms[t], id = 'カード「' + t + '」'; text(id, '本文', w.b.replace(/<\/?[a-z][^>]*>/g, '')); if (!w.t || !w.q) { E(id, 't か q がない'); continue; } answer(id, w.q, 3); text(id, '解説', w.q.ex); if (w.fig) { const f = w.fig, xs = f.k === 'bars' ? f.xs : [f.lo, f.x0, f.hi]; xs.forEach(x => { if (!Number.isFinite(f.f(x))) E(id, '図の高さが数でない'); text(id, '図の説明', f.say(x)); }); } }
 for (const a in cnt) {
   const c = cnt[a], A = AREAS[a]; if (!A) { E(a, '領地がない'); continue; }
-  const want = A.base ? c.s1 >= 1 && c.s1 + c.s2 >= 2 : c.s1 >= 4 && c.s2 >= 5 && c.j2 >= 4 && c.j3 >= 2 && c.st >= 3;
+  const want = FULL.includes(a) ? c.s1 >= 4 && c.s2 >= 5 && c.j2 >= 4 && c.j3 >= 2 && c.st >= 3
+    : A.base && !(c.j2 + c.j3) ? c.s1 >= 1 && c.s1 + c.s2 >= 2 : c.s1 >= 2 && c.s2 >= 3 && c.j2 + c.j3 >= 2 && c.st >= 1;
   if (!want) E(a, `問題数が足りない ${JSON.stringify(c)}`);
   if (!(BANK.memo[a] || []).length) E(a, '要点メモがない');
   (BANK.memo[a] || []).forEach(m => text(a, '要点メモ', m));

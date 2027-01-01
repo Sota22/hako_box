@@ -87,6 +87,8 @@ function tx(s, plainTerms) {
   const tight = p => p.replace(/([ぁ-んァ-ヶ一-龥々ー」）、。：]) (?=[0-9−+])/g, '$1').replace(/([0-9%]) (?=[ぁ-んァ-ヶ一-龥々（「])/g, '$1').replace(/、(?=[−+])/g, '、<wbr>');
   // 割り切れる計算の「≒」は「=」にする（数字を変えられる問題では、割り切れる組と割り切れない組がある）
   const exact = p => p.replace(/(^|[=(、。 −ぁ-んァ-ヶ一-龥])([\d.]+) *÷ *([\d.]+) *≒ *[−-]?(\d+(?:\.\d+)?)/g, (m, a, x, y, r) => Math.abs(x / y - r) < 1e-9 ? m.replace('≒', '=') : m);
-  return String(s).split('$').map((p, n) => n % 2 ? `<span class="m">${mx(exact(p))}</span>` : tight(exact(p)).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, k, t) =>
+  // 短い数式（16文字まで）は、途中で改行しない
+  const math = h => (h.replace(/<[^>]+>/g, '').replace(/&\w+;/g, '<').length > 16 ? `<span class="m">${h}</span>` : `<span class="m s">${h.replace(/<wbr>/g, '')}</span>`);
+  return String(s).split('$').map((p, n) => n % 2 ? math(mx(exact(p))) : tight(exact(p)).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, k, t) =>
     plainTerms ? t || k : `<span class="w" role="button" tabindex="0" data-w="${k}">${t || k}</span>`)).join('');
 }
