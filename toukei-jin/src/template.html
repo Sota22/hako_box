@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>統計の陣</title>
+<meta name="claude:search" content="統計検定準1級の範囲を39の領地に分けた、陣取り型の学習ゲーム。電車で3分の「さくっと」と、メモに書いて考える「じっくり」があり、実力に合う問題と復習が自動で出る。段級位、ヒント、言葉のカード、電卓、ボス戦つき。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Boku&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<main class="app" id="map">
+  <header><h1>統計の陣</h1><button class="rank" id="rank"><span id="rkn"></span><small id="rks"></small><span class="bar"><i id="rkb"></i></span></button></header>
+  <div class="status"><span>領地 <b id="nm">0</b> / 39</span><span class="w" id="nwb">奪われそう <b id="nw">0</b></span><span class="try" id="today"></span></div>
+  <svg id="chart" viewBox="0 0 360 462" role="group" aria-label="39の領地の地図"></svg>
+  <div class="key" id="key"></div>
+  <div class="foot"><div class="two"><button class="go" id="bS"></button><button class="go b" id="bJ"></button></div>
+    <div class="sub"><button id="bB">ボス戦</button><button id="bH">持ち帰り</button><button id="bR">記録</button></div></div>
+</main>
+
+<main class="app" id="play" hidden>
+  <div class="top"><div class="row"><button class="quit" id="quit" aria-label="中断して地図へ戻る">×</button><div class="pips" id="pips"></div><span class="clock" id="clock" hidden></span><button class="hold" id="hold">持ち帰る</button></div>
+    <p class="kind" id="kind"></p><div class="case" id="case"></div><p class="tip" id="tip" hidden>点線の言葉を押すと、意味を確認できます</p></div>
+  <div class="body" id="body"></div>
+  <div class="tools" id="tools"><button id="memob">メモ</button><button id="hint">ヒント</button><button id="calcb">電卓</button><button id="skip">わからない</button></div>
+  <div class="fb" id="fb" hidden aria-live="polite"></div>
+</main>
+
+<main class="app" id="end" hidden><h2 id="et"></h2><dl class="fact" id="ef"></dl><div id="er"></div>
+  <div class="foot"><div class="two"><button class="go" id="back">地図へ</button><button class="home" id="againb">もう1局</button></div></div></main>
+
+<main class="app" id="rec" hidden><header><h2>記録</h2><button class="home" id="recx">地図へ</button></header><div id="recb"></div></main>
+
+<dialog id="sheet"></dialog>
+<dialog id="memo" aria-label="計算メモ"><div class="mq" id="mq"></div><div class="pad"><canvas id="ink" aria-label="指で書けるメモ欄"></canvas><span id="ph">ここに指で書けます</span></div><div class="mt"><button id="mu">1つ戻す</button><button id="mc">全部消す</button><button id="mk">電卓</button><button class="bk" id="mb">答えに戻る</button></div></dialog>
+<dialog id="term"></dialog>
+<dialog id="calc" aria-label="電卓"><h2>電卓</h2><output id="cd">0</output><div class="keys" id="ck"></div><div class="acts"><button class="go" id="cuse">この値を答えに入れる</button><button class="x" id="cx">閉じる</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+/*JS*/
+}
+</script>
+</body>
+</html>

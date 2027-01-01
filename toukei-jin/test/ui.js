@@ -1,0 +1,98 @@
+// 実際の画面で遊ばせる検査。先に build.js を動かす。 node toukei-jin/test/ui.js [検査名の一部]
+const { chromium } = require('playwright'), assert = require('assert'), path = require('path'), load = require('./load');
+const { BANK, make, variants, tx, F, Core, AREAS } = load(), URL_ = 'file://' + path.join(__dirname, '../dist/toukei-jin.html'), SHOT = process.env.SHOT;
+const T0 = new Date(2027, 0, 20, 12).getTime(), DAY = 864e5;
+let n = 0; const ev = (d, o) => ({ i: 'seed00:' + String(n++).padStart(5, '0'), t: T0 + d * DAY + n, ...o });
+const FULL = a => ['5', '6', '7', '8', '9', '1', '2', '3', '4'].flatMap(k => [ev(-3, { y: 's', q: `${a}-s${k}`, v: 0, r: 1, h: 0, p: 'a' })]), TAKE = (a, d = 0) => ev(d, { y: 'j', q: a + '-j1', v: 0, rs: [1, 1, 1], h: 0, w: 1, cap: 1 });
+const seed = e => ({ 'tj.ev': JSON.stringify(e), 'tj.dev': '"seed00"' });
+let browser;
+async function open(ls = {}, { w = 375, h = 700, claude, url = URL_ } = {}) {
+  const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: w < 600 }), p = await c.newPage(); p.setDefaultTimeout(4000); p.errs = [];
+  p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/fonts\.g|ERR_/.test(m.text()) && p.errs.push(m.text()));
+  await p.route(/fonts\.g/, r => r.abort()); await p.clock.install({ time: T0 + 36e5 });
+  await p.addInitScript(o => { if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', 1); for (const k in o) localStorage.setItem(k, o[k]); } }, ls); if (claude) await p.addInitScript(claude);
+  await p.goto(url); return p;
+}
+const get = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem('tj.' + k)), k), evs = async p => (await get(p, 'ev')) || [];
+const fits = async (p, where) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '横にはみ出した: ' + where);
+const cardQ = (s, c) => c.k === 'w' ? BANK.terms[c.w].q : c.k === 'q' ? make(c.id, c.v) : c.k === 'st' ? make(s.q, s.v).steps[c.i] : make(s.q, s.v);
+// いまの問題に答える。ok が false なら間違える
+async function reply(p, slot, ok = true) {
+  const s = await get(p, 'cur.' + slot), c = s.cards[s.n], q = cardQ(s, c);
+  if (q.num === undefined) await p.click(`.o[data-i="${ok ? 0 : c.o.find(i => i)}"]`);
+  else { for (const ch of (ok ? F(q.num, q.dp) : '98765')) await p.click(`#nk [data-k="${ch}"]`); await p.click('#nok'); }
+  assert.match(await p.textContent('#fb h2'), ok ? /正解/ : /不正解/); assert.equal(/^○/.test(await p.textContent('#fb h2')), ok);
+}
+const rest = async (p, slot, ok = () => true) => { let k = 0; while (await p.isVisible('#play')) { await reply(p, slot, ok(k++)); await p.click('#next'); assert.ok(k < 40); } return k; };
+const done = async p => { assert.deepEqual(p.errs, []); await p.context().close(); };
+const draw = async p => { const b = await (await p.$('#ink')).boundingBox(); await p.mouse.move(b.x + 40, b.y + 40); await p.mouse.down(); for (let i = 1; i < 12; i++) await p.mouse.move(b.x + 40 + i * 12, b.y + 40 + (i % 3) * 20); await p.mouse.up(); };
+const inked = p => p.evaluate(() => { const c = document.getElementById('ink'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) k++; return k; });
+const tests = {
+  async '腕試しから地図へ'() {
+    const p = await open(); await p.click('[data-act=t]'); let k = 0; while (await p.isVisible('#play')) { if (k % 3) await reply(p, 's', k % 2 > 0); else await p.click('#skip'); await p.click('#next'); k++; }
+    assert.equal(k, 10); assert.equal(await p.textContent('#et'), '腕試し、完了'); await p.click('#back'); assert.equal(await p.isVisible('#sheet'), false); assert.equal((await evs(p)).length, 11); await p.reload(); assert.equal(await p.isVisible('#sheet'), false); await done(p);
+  },
+  async 'さくっと: 中断、開き直し、続きから'() {
+    const p = await open(seed([ev(-1, { y: 't' })])); await p.click('#bS'); await reply(p, 's'); await p.click('#next'); await reply(p, 's', false); const q = await p.textContent('.q'); await p.reload(); assert.match(await p.textContent('#bS'), /続きから（2問目）/);
+    await p.click('#bS'); assert.equal(await p.textContent('.q'), q); assert.ok(await p.isVisible('#fb'), '答えた後の画面に戻る'); await p.click('#next'); await rest(p, 's'); assert.equal((await evs(p)).filter(e => e.y === 's').length, 5); assert.match(await p.textContent('#ef'), /5問中 4問/); assert.equal(await get(p, 'cur.s'), null); await done(p);
+  },
+  async 'さくっとのヒント: 3つ目で選択肢が2つ消える'() {
+    const p = await open(seed([ev(-1, { y: 't' })])); await p.click('#bS'); for (let i = 0; i < 3; i++) await p.click('#hint'); assert.equal(await p.$$eval('.o:disabled', l => l.length), 2); assert.equal(await p.isDisabled('.o[data-i="0"]'), false); assert.ok(await p.isDisabled('#hint')); await reply(p, 's'); assert.equal((await evs(p)).pop().h, 1); await done(p);
+  },
+  async 'じっくり: 言葉、メモ、持ち帰り、占領'() {
+    const a = 'suitei1', p = await open(seed([ev(-9, { y: 't' }), ...FULL(a)])); assert.match(await p.textContent('#bJ'), /占領に挑戦/); await p.click('#bJ'); assert.match(await p.textContent('#kind'), /占領に挑戦/);
+    await p.click('.case .w'); assert.ok(await p.isVisible('#term')); await p.click('#term [data-x]'); await p.click('#memob'); await draw(p); const px = await inked(p); assert.ok(px > 100); await p.click('#mb');
+    await reply(p, 'j'); await p.click('#next'); await p.click('#memob'); assert.equal(await inked(p), px, '次の手でもメモが残る'); await p.click('#mc'); assert.equal(await inked(p), 0); await p.click('#mu'); assert.equal(await inked(p), px); await p.click('#mb');
+    await p.click('#hold'); assert.ok(await p.isVisible('#map')); assert.match(await p.textContent('#bH'), /1/); await p.reload(); await p.click('#bH'); await p.click('[data-act^="h:"]'); await p.click('#memob'); assert.equal(await inked(p), px, '持ち帰ってもメモが残る'); await p.click('#mb');
+    await rest(p, 'j'); assert.match(await p.textContent('#et'), /占領/); const l = await evs(p); assert.equal(l.filter(e => e.y === 'w').length, 1); const j = l.pop(); assert.deepEqual([j.y, j.cap, j.h, j.w], ['j', 1, 0, 1]);
+    await p.click('#back'); assert.equal(await p.textContent('#nm'), '1'); assert.ok(await p.$('.t.mine.new[data-id=suitei1]')); await done(p);
+  },
+  async 'ヒントを使うと占領は持ち越し'() { const p = await open(seed([ev(-9, { y: 't' }), ...FULL('suitei1')])); await p.click('#bJ'); await p.click('#hint'); await rest(p, 'j'); assert.match(await p.textContent('#ef'), /ヒントを使ったので、占領は/); await p.click('#back'); assert.equal(await p.textContent('#nm'), '0'); await done(p); },
+  async '通しの1題: 途中で一手ずつに切り替える、間違えたら見直す'() {
+    const all = [1, 2, 3, 4].map(i => ev(-5, { y: 'j', q: 'suitei1-j' + i, v: 0, rs: [1, 1, 1], h: 0, w: 1, cap: 0 })), p = await open(seed([ev(-9, { y: 't' }), ...all, ev(-5, { y: 'j', q: 'suitei1-j5', v: 0, rs: [1, 1], h: 0, w: 1, cap: 0 }), ev(-5, { y: 'j', q: 'suitei1-j6', v: 0, rs: [1, 1], h: 0, w: 1, cap: 0 })]));
+    await p.click('#bJ'); assert.ok(await p.isVisible('#alt')); await reply(p, 'j', false); await p.click('#walk'); await rest(p, 'j', k => k !== 1); const l = await evs(p); assert.deepEqual(l.slice(-2).map(e => [e.rs.length, !!e.only]), [[1, false], [l[l.length - 1].rs.length, true]]); await p.click('#back');
+    await p.click('#bJ'); await p.click('#alt'); await rest(p, 'j'); assert.ok(!(await evs(p)).pop().only); await done(p);
+  },
+  async 'ボス戦: 勝つと城が建つ。負けると見直し'() {
+    const b = Object.values(BANK.items).find(q => q.k === 'b' && AREAS[q.a].region === 'suitei'), p = await open(seed([ev(-9, { y: 't' }), TAKE('suitei1')])); assert.ok(b);
+    await p.click('#bB'); await p.click('[data-act="b:suitei"]'); assert.equal(await p.$('.case .w'), null, '言葉は押せない'); assert.equal(await p.isVisible('#hint'), false); await p.clock.runFor(5000); assert.match(await p.textContent('#clock'), /0:0[45]/);
+    await reply(p, 'j', false); await p.click('#walk'); await rest(p, 'j'); assert.match(await p.textContent('#ef'), /まだ勝てていません/); await p.click('#back'); assert.equal(await p.$('.castle'), null);
+    await p.click('#bB'); await p.click('[data-act="b:suitei"]'); await reply(p, 'j'); await p.click('#next'); assert.match(await p.textContent('#et'), /城が建った/); await p.click('#back'); assert.ok(await p.$('.castle')); await done(p);
+  },
+  async '守り・奪われた・取り返し'() {
+    const p = await open(seed([ev(-9, { y: 't' }), TAKE('suitei1', -2), TAKE('katei0', -9)])); assert.equal(await p.textContent('#nw'), '1'); assert.ok(await p.$('.t.warn[data-id=suitei1]')); assert.ok(await p.$('.t.lost[data-id=katei0]'));
+    await p.click('[data-id=katei0]'); await p.click('[data-act="s:katei0"]'); await rest(p, 's'); assert.match(await p.textContent('#et'), /奪還/); await p.click('#back'); await p.click('#bS'); await rest(p, 's'); await p.click('#back'); assert.equal(await p.textContent('#nm'), '2'); assert.ok(await p.$('.t.mine[data-id=suitei1]')); await done(p);
+  },
+  async '電卓の値を答えに入れる。キーボードでも答えられる'() {
+    const p = await open(seed([ev(-9, { y: 't' })])); let ok = false;
+    for (let i = 0; i < 12 && !ok; i++) { await p.click('[data-id=suitei1]'); await p.click('[data-act="j:suitei1"]'); for (let k = 0; k < 6 && await p.isVisible('#play'); k++) { if (await p.isVisible('#nv')) { await p.click('#calcb'); for (const c of '7÷4=') await p.click(`#ck [data-c="${c}"]`); await p.click('#cuse'); assert.equal(await p.textContent('#nv'), '1.75'); await p.keyboard.press('Backspace'); await p.keyboard.press('Backspace'); await p.keyboard.type('-9'); assert.equal(await p.textContent('#nv'), '−1.9'); ok = true; break; } await reply(p, 'j'); await p.click('#next'); } if (!ok) await p.click('#back'); }
+    assert.ok(ok); await p.click('#quit'); await p.click('[data-id=suitei1]'); await p.click('[data-act="j:suitei1"]'); await p.click('#quit'); assert.match(await p.textContent('#bH'), /1/, '途中の1題は持ち帰りに移る'); await done(p);
+  },
+  async '2台で同じ記録になる'() {
+    const c = await browser.newContext({ viewport: { width: 375, height: 700 } }), docs = new Map(), pages = [], push = () => Promise.all(pages.map(p => p.evaluate(d => window.__got && window.__got(d), [...docs])));
+    const mk = async () => { const x = await browser.newContext({ viewport: { width: 375, height: 700 } }), p = await x.newPage(); p.setDefaultTimeout(4000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.route(/fonts\.g/, r => r.abort()); pages.push(p);
+      await p.exposeFunction('__set', async (id, j) => { docs.set(id, j); setTimeout(push, 5); }); await p.exposeFunction('__all', () => [...docs]);
+      await p.addInitScript(() => { const snap = l => ({ metadata: { fromCache: false }, docs: l.map(([id, j]) => ({ id, exists: true, data: () => JSON.parse(j), metadata: {} })) }); window.claude = { use: async n => n === 'user' ? { id: async () => 'me' } : { collection: () => ({ doc: id => ({ set: d => window.__set(id, JSON.stringify(d)) }), onSnapshot: ok => { window.__got = l => ok(snap(l)); window.__all().then(window.__got); return () => {}; } }) } }; }); await p.goto(URL_); return p; };
+    const a = await mk(); await a.click('[data-act=skip]'); await a.click('#bS'); await reply(a, 's'); await a.click('#next'); await rest(a, 's'); await a.waitForTimeout(1900); assert.ok(docs.size >= 1);
+    const b = await mk(); await b.waitForTimeout(300); assert.equal(await b.isVisible('#sheet'), false, '記録が届いたら、初めての案内は消える'); assert.equal((await evs(b)).length, (await evs(a)).length); await b.click('#bS'); await rest(b, 's'); await b.waitForTimeout(1900); assert.equal((await evs(a)).length, (await evs(b)).length); await a.click('#back'); await a.click('#bR'); assert.match(await a.textContent('#recb'), /アカウントに保存しています/); await done(a); await done(b); await c.close();
+  },
+  async '幅320pxと大きい画面で、はみ出さない'() {
+    for (const [w, h] of [[320, 568], [1024, 700]]) {
+      const p = await open({}, { w, h }); await fits(p, '案内'); if (SHOT) await p.screenshot({ path: `${SHOT}/w${w}hello.png` }); await p.click('[data-act=skip]'); await fits(p, '地図'); if (SHOT) await p.screenshot({ path: `${SHOT}/w${w}map.png`, fullPage: true });
+      for (const a of ['suitei1', 'bunpu0', 'kaiki3']) { await p.click(`[data-id=${a}]`); await fits(p, a); await p.click('#sheet [data-act=x]'); }
+      await p.click('#bJ'); await fits(p, '対局'); await p.click('#memob'); await fits(p, 'メモ'); if (SHOT) await p.screenshot({ path: `${SHOT}/w${w}memo.png` }); await p.click('#mb'); await p.click('#calcb'); await fits(p, '電卓'); await p.click('#cx'); await rest(p, 'j', k => k % 2 > 0); await fits(p, '結果'); await p.click('#back'); await p.click('#bR'); await fits(p, '記録'); await done(p);
+    }
+  },
+  async 'どの問題とカードの文字も、幅320pxに収まる'() {
+    const p = await open({ }, { w: 320 }), L = [], add = (id, w, h) => h && L.push([id, w, h]);
+    for (const id in BANK.items) for (let v = 0; v < variants(id); v++) { const q = make(id, v), one = (q, t) => { add(t, 288, tx(q.q)); if (q.ok) [q.ok, ...q.ng.map(x => x[0])].forEach(x => add(t, 252, tx(x))); (q.ng || []).forEach(x => add(t, 288, tx(x[1]))); (q.h || []).forEach(x => add(t, 260, tx(x))); add(t, 288, tx(q.ex)); if (q.log) add(t, 264, '1手目　' + tx(q.log)); }; add(id, 288, q.c && tx(q.c)); one(q, id + '#' + v); (q.steps || []).forEach((s, i) => one(s, `${id}#${v}/手${i + 1}`)); }
+    for (const t in BANK.terms) { const T = BANK.terms[t]; add('カード ' + t, 284, tx(T.b)); add('カード ' + t, 252, tx(T.q.ok)); if (T.fig) add('カード ' + t, 260, tx(T.fig.say(T.fig.k === 'bars' ? T.fig.xs[T.fig.i] : T.fig.x0)) + tx(T.fig.cap)); } for (const a in BANK.memo) BANK.memo[a].forEach(m => add('メモ ' + a, 242, tx(m)));
+    const bad = await p.evaluate(L => { const d = document.createElement('div'); d.style.cssText = 'font-size:16px;font-weight:700;position:absolute'; document.body.append(d); const r = []; for (const [id, w, h] of L) { d.style.width = w + 'px'; d.innerHTML = h; if (d.scrollWidth > w + 1) r.push(`${id}: ${d.scrollWidth}px > ${w}px　${d.textContent.slice(0, 60)}`); } d.remove(); return [...new Set(r)]; }, L);
+    console.log(`   文字の幅を見た数 ${L.length}`); assert.deepEqual(bad.slice(0, 30), []); await done(p);
+  },
+};
+(async () => {
+  browser = await chromium.launch(); const only = process.argv[2], ks = Object.keys(tests).filter(k => !only || k.includes(only)); let bad = 0, i = 0;
+  await Promise.all([1, 2, 3, 4].map(async () => { while (i < ks.length) { const k = ks[i++]; try { await tests[k](); console.log('○', k); } catch (e) { bad++; console.log('×', k, '\n  ', String(e.stack || e).split('\n').filter(x => !/node_modules|node:/.test(x)).slice(0, 9).join('\n   ')); } } }));
+  await browser.close(); process.exit(bad ? 1 : 0);
+})();

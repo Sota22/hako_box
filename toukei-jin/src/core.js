@@ -30,7 +30,7 @@ const Core = (() => {
     const seen = (e, day, ok, all) => { const q = S.q[e.q] ||= { n: 0, ok: 0, day: 0, last: false, all: false, v: -1, okDay: -1 }; const same = q.okDay === day; q.n++; q.day = day; q.last = ok; q.v = e.v; if (ok) { q.ok++; q.okDay = day; } if (all !== undefined) q.all = all; return same; };
 
     for (const e of mergeEv(evs)) {
-      const day = dayOf(e.t), it = e.q && BANK.items[e.q];
+      const day = Math.min(dayOf(e.t), S.day), it = e.q && BANK.items[e.q];
       if (e.y === 't') { S.placed = true; continue; }
       if (e.y === 'w' && e.k) {
         const w = S.words[e.k] ||= { st: 0, due: day };
@@ -46,7 +46,7 @@ const Core = (() => {
         const ok = e.r === 1, test = e.p === 't', same = seen(e, day, ok);
         up(A, DIF[it.lv], 0.25, e.r, e.h, test ? 1.3 : 1);
         if (ok && !same && !A.own && !A.lost) {
-          const g = (it.lv > 1 ? 12 : 9) * (e.h ? 0.5 : 1), add = it.lv > 1 ? g : Math.min(g, 50 - A.gb);
+          const g = (it.lv > 1 ? 13 : 9) * (e.h ? 0.5 : 1), add = it.lv > 1 ? g : Math.min(g, 50 - A.gb);
           if (it.lv < 2) A.gb += add; A.g = Math.min(100, A.g + add);
         }
         if (it.lv > 1) win(A, day, ok, e.h);
@@ -66,7 +66,6 @@ const Core = (() => {
         up(A, 0.8, 0, e.r, e.sp, 1.2);
         if (e.r === 1 && !e.sp) S.castles[AREAS[it.a].region] = day;
         delete S.redo[e.q];
-        if (Array.isArray(e.rs)) { const idx = e.rs.map((r, i) => (r === 1 ? -1 : i)).filter(i => i >= 0); if (idx.length) S.redo[e.q] = { only: idx, due: day + 1 }; }
       } else if (e.y === 'k') S.holds[e.i] = e;
     }
     for (const a in S.areas) settle(S.areas[a], S.day);
