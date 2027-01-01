@@ -63,7 +63,7 @@ function mx(s) {
       else throw Error('知らない数式の命令 \\' + n + ': ' + s);
       prev = 'x';
     } else if (c === '^' || c === '_') {
-      i++; const g = mx(grp()); out += c === '^' ? `<sup>${g}</sup>` : `<sub>${g}</sub>`; prev = 'x';
+      i++; const g = mx(grp()).replace(/<wbr>/g, ''); out += c === '^' ? `<sup>${g}</sup>` : `<sub>${g}</sub>`; prev = 'x';
     } else if (/[a-z]/i.test(c)) {
       const m = FN.exec(s.slice(i));
       if (m) { out += `<span class="tx">${m[0]}</span>${/[({]/.test(s[i + m[0].length] || '') ? '' : ' '}`; i += m[0].length; } else { out += `<i>${c}</i>`; i++; }
@@ -85,6 +85,8 @@ function mx(s) {
 function tx(s, plainTerms) {
   // 数字と和文の間の空白は、書き手によって違うので、ここでなくす
   const tight = p => p.replace(/([ぁ-んァ-ヶ一-龥々ー」）、。：]) (?=[0-9−+])/g, '$1').replace(/([0-9%]) (?=[ぁ-んァ-ヶ一-龥々（「])/g, '$1').replace(/、(?=[−+])/g, '、<wbr>');
-  return String(s).split('$').map((p, n) => n % 2 ? `<span class="m">${mx(p)}</span>` : tight(p).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, k, t) =>
-    plainTerms ? (t || (BANK.terms[k] ? BANK.terms[k].t : k)) : `<span class="w" role="button" tabindex="0" data-w="${k}">${t || (BANK.terms[k] ? BANK.terms[k].t : k)}</span>`)).join('');
+  // 割り切れる計算の「≒」は「=」にする（数字を変えられる問題では、割り切れる組と割り切れない組がある）
+  const exact = p => p.replace(/(^|[=(、。 −ぁ-んァ-ヶ一-龥])([\d.]+) *÷ *([\d.]+) *≒ *[−-]?(\d+(?:\.\d+)?)/g, (m, a, x, y, r) => Math.abs(x / y - r) < 1e-9 ? m.replace('≒', '=') : m);
+  return String(s).split('$').map((p, n) => n % 2 ? `<span class="m">${mx(exact(p))}</span>` : tight(exact(p)).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, k, t) =>
+    plainTerms ? t || k : `<span class="w" role="button" tabindex="0" data-w="${k}">${t || k}</span>`)).join('');
 }
