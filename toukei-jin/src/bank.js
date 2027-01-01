@@ -83,6 +83,8 @@ function mx(s) {
 
 // 本文 → HTML。$…$ は数式、[[鍵]] と [[鍵|表示]] は言葉のカード。plainTerms なら押せない文字にする
 function tx(s, plainTerms) {
-  return String(s).split('$').map((p, n) => n % 2 ? `<span class="m">${mx(p)}</span>` : p.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, k, t) =>
+  // 数字と和文の間の空白は、書き手によって違うので、ここでなくす
+  const tight = p => p.replace(/([ぁ-んァ-ヶ一-龥々ー」）、。：]) (?=[0-9−+])/g, '$1').replace(/([0-9%]) (?=[ぁ-んァ-ヶ一-龥々（「])/g, '$1').replace(/、(?=[−+])/g, '、<wbr>');
+  return String(s).split('$').map((p, n) => n % 2 ? `<span class="m">${mx(p)}</span>` : tight(p).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, k, t) =>
     plainTerms ? (t || (BANK.terms[k] ? BANK.terms[k].t : k)) : `<span class="w" role="button" tabindex="0" data-w="${k}">${t || (BANK.terms[k] ? BANK.terms[k].t : k)}</span>`)).join('');
 }

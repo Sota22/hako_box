@@ -1,11 +1,12 @@
 # hako_box
 
-スマホのブラウザで遊べる1ファイルのボードゲーム集です。
+スマホのブラウザで遊べる1ファイルのゲーム集です。
 
 | ゲーム | 遊ぶ | ソース |
 |---|---|---|
 | 量子将棋 | `docs/index.html` | `src/` |
 | 将棋対囲碁 | `docs/shogi-vs-go/index.html` | `shogi-vs-go/` |
+| 統計の陣 | `docs/toukei-jin/index.html` | `toukei-jin/` |
 
 ## 量子将棋
 
@@ -71,3 +72,33 @@ node shogi-vs-go/build.js
 node shogi-vs-go/test/smoke.js
 node shogi-vs-go/test/selfplay.js '{"goal":37}' 48 1000   # AI 同士 48局（1手1秒）
 ```
+
+## 統計の陣
+
+統計検定準1級の範囲を39の領地に分けた、陣取り型の学習ゲームです。問題を解いて領地を占領し、忘れたころに来る復習で守ります。
+
+- **さくっと**：書かずに答えられる5問（約3分）。守り・復習・攻めの問題が自動で混ざる
+- **じっくり**：メモ欄に書いて考える1題。時間制限はなく、メモごと「持ち帰る」ことができる
+- **ボス戦**：本番と同じ長さの問題を、ヒントなしで解く。勝つと島に城が建つ
+- 分からない言葉は、点線の部分を押すとカードで確かめられる。調べた言葉は対局の最後に思い出す
+- 第1段階では8領地と、2級の範囲の土台（9領地に2問ずつ）を公開。残りの領地は準備中
+- Artifact として開くと、記録がアカウントに保存され、スマホとパソコンで同じ続きができる。それ以外では端末にだけ保存する
+
+| ファイル | 内容 |
+|---|---|
+| `toukei-jin/src/core.js` | 実力の推定、段級位、復習の間隔、占領の条件、出題の選び方 |
+| `toukei-jin/src/store.js` | 記録の保存と、2台の記録の合わせ方 |
+| `toukei-jin/src/app.js`, `style.css`, `template.html` | 画面、メモ、電卓、言葉のカード |
+| `toukei-jin/src/bank.js`, `areas.js`, `q/` | 数式の表示、領地の一覧、問題データ |
+| `toukei-jin/QUESTIONS.md` | 問題の書き方の決まり |
+| `toukei-jin/test/` | 検査。`check/` は、問題とは別の方法で答えを計算し直すプログラム |
+
+```sh
+node toukei-jin/build.js        # dist/ と docs/toukei-jin/ を作る
+node toukei-jin/test/bank.js    # 問題データ（書式、答えの計算し直し）
+node toukei-jin/test/core.js    # 実力・復習・占領・出題
+node toukei-jin/test/store.js   # 保存と同期
+node toukei-jin/test/ui.js      # 画面を自動で操作する（Playwright が必要）
+```
+
+領地の順番と用語は[とけたろう氏の準1級講座](https://note.com/tak661/n/n0e5d78f6563b)に合わせています。問題・解説・図はこのゲームのために作ったもので、記事の文章や問題は含みません。

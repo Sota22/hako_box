@@ -1,17 +1,17 @@
 // 実際の画面で遊ばせる検査。先に build.js を動かす。 node toukei-jin/test/ui.js [検査名の一部]
 const { chromium } = require('playwright'), assert = require('assert'), path = require('path'), load = require('./load');
-const { BANK, make, variants, tx, F, Core, AREAS } = load(), URL_ = 'file://' + path.join(__dirname, '../dist/toukei-jin.html'), SHOT = process.env.SHOT;
+const { BANK, make, variants, tx, F, Core, AREAS } = load(), PAGE = path.join(__dirname, '../dist/toukei-jin.html'), SHOT = process.env.SHOT;
 const T0 = new Date(2027, 0, 20, 12).getTime(), DAY = 864e5;
 let n = 0; const ev = (d, o) => ({ i: 'seed00:' + String(n++).padStart(5, '0'), t: T0 + d * DAY + n, ...o });
 const FULL = a => ['5', '6', '7', '8', '9', '1', '2', '3', '4'].flatMap(k => [ev(-3, { y: 's', q: `${a}-s${k}`, v: 0, r: 1, h: 0, p: 'a' })]), TAKE = (a, d = 0) => ev(d, { y: 'j', q: a + '-j1', v: 0, rs: [1, 1, 1], h: 0, w: 1, cap: 1 });
 const seed = e => ({ 'tj.ev': JSON.stringify(e), 'tj.dev': '"seed00"' });
-let browser;
-async function open(ls = {}, { w = 375, h = 700, claude, url = URL_ } = {}) {
+let browser, URL_;                                           // file:// では、開き直したときに端末の記録が消えることがあるので、手元のサーバーから開く
+async function open(ls = {}, { w = 375, h = 700, claude, url } = {}) {
   const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: w < 600 }), p = await c.newPage(); p.setDefaultTimeout(4000); p.errs = [];
   p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/fonts\.g|ERR_/.test(m.text()) && p.errs.push(m.text()));
   await p.route(/fonts\.g/, r => r.abort()); await p.clock.install({ time: T0 + 36e5 });
   await p.addInitScript(o => { if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', 1); for (const k in o) localStorage.setItem(k, o[k]); } }, ls); if (claude) await p.addInitScript(claude);
-  await p.goto(url); return p;
+  await p.goto(url || URL_); return p;
 }
 const get = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem('tj.' + k)), k), evs = async p => (await get(p, 'ev')) || [];
 const fits = async (p, where) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '横にはみ出した: ' + where);
@@ -25,15 +25,17 @@ async function reply(p, slot, ok = true) {
 }
 const rest = async (p, slot, ok = () => true) => { let k = 0; while (await p.isVisible('#play')) { await reply(p, slot, ok(k++)); await p.click('#next'); assert.ok(k < 40); } return k; };
 const done = async p => { assert.deepEqual(p.errs, []); await p.context().close(); };
+// 書き込みがほかのプロセスに届くまで少し待ってから開き直す
+const reload = async p => { await p.waitForTimeout(250); await p.reload(); };
 const draw = async p => { const b = await (await p.$('#ink')).boundingBox(); await p.mouse.move(b.x + 40, b.y + 40); await p.mouse.down(); for (let i = 1; i < 12; i++) await p.mouse.move(b.x + 40 + i * 12, b.y + 40 + (i % 3) * 20); await p.mouse.up(); };
 const inked = p => p.evaluate(() => { const c = document.getElementById('ink'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) k++; return k; });
 const tests = {
   async '腕試しから地図へ'() {
     const p = await open(); await p.click('[data-act=t]'); let k = 0; while (await p.isVisible('#play')) { if (k % 3) await reply(p, 's', k % 2 > 0); else await p.click('#skip'); await p.click('#next'); k++; }
-    assert.equal(k, 10); assert.equal(await p.textContent('#et'), '腕試し、完了'); await p.click('#back'); assert.equal(await p.isVisible('#sheet'), false); assert.equal((await evs(p)).length, 11); await p.reload(); assert.equal(await p.isVisible('#sheet'), false); await done(p);
+    assert.equal(k, 10); assert.equal(await p.textContent('#et'), '腕試し、完了'); await p.click('#back'); assert.equal(await p.isVisible('#sheet'), false); assert.equal((await evs(p)).length, 11); await reload(p); assert.equal(await p.isVisible('#sheet'), false); await done(p);
   },
   async 'さくっと: 中断、開き直し、続きから'() {
-    const p = await open(seed([ev(-1, { y: 't' })])); await p.click('#bS'); await reply(p, 's'); await p.click('#next'); await reply(p, 's', false); const q = await p.textContent('.q'); await p.reload(); assert.match(await p.textContent('#bS'), /続きから（2問目）/);
+    const p = await open(seed([ev(-1, { y: 't' })])); await p.click('#bS'); await reply(p, 's'); await p.click('#next'); await reply(p, 's', false); const q = await p.textContent('.q'); await reload(p); assert.match(await p.textContent('#bS'), /続きから（2問目）/);
     await p.click('#bS'); assert.equal(await p.textContent('.q'), q); assert.ok(await p.isVisible('#fb'), '答えた後の画面に戻る'); await p.click('#next'); await rest(p, 's'); assert.equal((await evs(p)).filter(e => e.y === 's').length, 5); assert.match(await p.textContent('#ef'), /5問中 4問/); assert.equal(await get(p, 'cur.s'), null); await done(p);
   },
   async 'さくっとのヒント: 3つ目で選択肢が2つ消える'() {
@@ -43,7 +45,7 @@ const tests = {
     const a = 'suitei1', p = await open(seed([ev(-9, { y: 't' }), ...FULL(a)])); assert.match(await p.textContent('#bJ'), /占領に挑戦/); await p.click('#bJ'); assert.match(await p.textContent('#kind'), /占領に挑戦/);
     await p.click('.case .w'); assert.ok(await p.isVisible('#term')); await p.click('#term [data-x]'); await p.click('#memob'); await draw(p); const px = await inked(p); assert.ok(px > 100); await p.click('#mb');
     await reply(p, 'j'); await p.click('#next'); await p.click('#memob'); assert.equal(await inked(p), px, '次の手でもメモが残る'); await p.click('#mc'); assert.equal(await inked(p), 0); await p.click('#mu'); assert.equal(await inked(p), px); await p.click('#mb');
-    await p.click('#hold'); assert.ok(await p.isVisible('#map')); assert.match(await p.textContent('#bH'), /1/); await p.reload(); await p.click('#bH'); await p.click('[data-act^="h:"]'); await p.click('#memob'); assert.equal(await inked(p), px, '持ち帰ってもメモが残る'); await p.click('#mb');
+    await p.click('#hold'); assert.ok(await p.isVisible('#map')); assert.match(await p.textContent('#bH'), /1/); await reload(p); await p.click('#bH'); await p.click('[data-act^="h:"]'); await p.click('#memob'); assert.equal(await inked(p), px, '持ち帰ってもメモが残る'); await p.click('#mb');
     await rest(p, 'j'); assert.match(await p.textContent('#et'), /占領/); const l = await evs(p); assert.equal(l.filter(e => e.y === 'w').length, 1); const j = l.pop(); assert.deepEqual([j.y, j.cap, j.h, j.w], ['j', 1, 0, 1]);
     await p.click('#back'); assert.equal(await p.textContent('#nm'), '1'); assert.ok(await p.$('.t.mine.new[data-id=suitei1]')); await done(p);
   },
@@ -92,6 +94,7 @@ const tests = {
   },
 };
 (async () => {
+  const sv = require('http').createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(require('fs').readFileSync(PAGE)); }); await new Promise(r => sv.listen(0, '127.0.0.1', r)); URL_ = `http://127.0.0.1:${sv.address().port}/`;
   browser = await chromium.launch(); const only = process.argv[2], ks = Object.keys(tests).filter(k => !only || k.includes(only)); let bad = 0, i = 0;
   await Promise.all([1, 2, 3, 4].map(async () => { while (i < ks.length) { const k = ks[i++]; try { await tests[k](); console.log('○', k); } catch (e) { bad++; console.log('×', k, '\n  ', String(e.stack || e).split('\n').filter(x => !/node_modules|node:/.test(x)).slice(0, 9).join('\n   ')); } } }));
   await browser.close(); process.exit(bad ? 1 : 0);

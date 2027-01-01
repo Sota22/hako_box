@@ -49,6 +49,9 @@ const tests = {
   '同じ日に同じ問題をくり返しても、目盛りは増えない'() {
     const a = at([ev(0, S(A + '-s5'))], 0).areas[A].g, b = at([ev(0, S(A + '-s5')), ev(0, S(A + '-s5'))], 0).areas[A].g; assert.ok(a > 0); assert.equal(a, b);
   },
+  'ヒントで正解した問題は、3日後にもう一度出る'() {
+    const e = [ev(0, S(A + '-s5', 1, 1))]; assert.ok(!at(e, 2).rev[A + '-s5'] || at(e, 2).rev[A + '-s5'] > at(e, 2).day); assert.ok(at(e, 3).rev[A + '-s5'] <= at(e, 3).day); assert.ok(!at([...e, ev(3, S(A + '-s5'))], 3).rev[A + '-s5']);
+  },
   '「わからない」は不正解より下がらず、ヒントつきの正解は伸びが小さい'() {
     const th = (r, h = 0) => at([ev(0, S(A + '-s5', r, h))], 0).areas[A].th, z = at([], 0).areas[A].th;
     assert.ok(th(0) < th(2) && th(2) < z); assert.ok(z < th(1, 1) && th(1, 1) < th(1));

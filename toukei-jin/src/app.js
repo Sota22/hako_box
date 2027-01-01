@@ -13,7 +13,7 @@ const sheet = (h, kind = '') => { $('sheet').innerHTML = h; $('sheet').dataset.k
 
 /* ---------- 地図 ---------- */
 function drawMap(news = []) {
-  let d = '<defs><pattern id="wv" width="24" height="12" patternUnits="userSpaceOnUse"><g fill="none" stroke="#285f94" stroke-width="1"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/><circle cx="0" cy="18" r="11"/><circle cx="24" cy="18" r="11"/></g></pattern></defs><rect width="360" height="462" fill="url(#wv)"/>';
+  let d = '<defs><pattern id="wv" width="24" height="12" patternUnits="userSpaceOnUse"><g fill="none" stroke="#285f94" stroke-width="1"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/><circle cx="0" cy="18" r="11"/><circle cx="24" cy="18" r="11"/></g></pattern></defs><rect x="-240" width="840" height="462" fill="url(#wv)"/>';
   for (const m of MAP) {
     d += `<path d="${m.coast}" fill="#3d80ae" stroke="#3d80ae" stroke-width="9" stroke-linejoin="round"/><path d="${m.coast}" fill="#0f2c4a" transform="translate(0 5)"/>`;
     m.terr.forEach((t, i) => {
@@ -21,6 +21,7 @@ function drawMap(news = []) {
       d += `<g class="t ${st} ${news.includes(id) ? 'new' : ''}" data-id="${id}" role="button" tabindex="0" aria-label="${A.name}、${ST[st]}"><path d="${t.d}"/>`;
       if (st === 'part') { const h = (t.b - t.t) * S.areas[id].g / 100; d += `<clipPath id="c${id}"><path d="${t.d}"/></clipPath><rect class="pt" clip-path="url(#c${id})" x="${t.x - 50}" y="${t.b - h}" width="100" height="${h}"/><path d="${t.d}" style="fill:none"/>`; }
       if (o) d += `<g class="flag" pointer-events="none"><path d="M${t.x - 5} ${t.y - 5}v-15" style="stroke:#fff;stroke-width:1.8;fill:none"/><path d="M${t.x - 4} ${t.y - 20}h11v9h-11z" style="fill:${st === 'warn' ? '#f7bd34' : '#fff'};stroke:none"/></g>`;
+      if (A.base && !o) d += `<path d="M${t.x} ${t.y - (L.length > 1 ? 22 : 15)}l3.4 3.4-3.4 3.4-3.4-3.4z" style="fill:var(--sea);stroke:none" pointer-events="none"/>`;
       d += `<text>${L.map((x, j) => `<tspan x="${t.x}" y="${y + j * 13}">${x}</tspan>`).join('')}</text></g>`;
     });
     const n = REGIONS[m.id].name;
@@ -35,8 +36,8 @@ function goMap() {
   $('nm').textContent = n('mine') + n('warn'); $('nw').textContent = n('warn'); $('nwb').hidden = !n('warn');
   const day = S.day, today = store.ev.filter(e => 'sjb'.includes(e.y) && Core.dayOf(e.t) === day).length; $('today').textContent = today ? `今日 ${today}問` : '';
   const key = [['mine', '--mine', '自分の領地'], ['warn', '--mine', '奪われそう', '--warn'], ['lost', '--lost', '奪われた'], ['part', '--part', '攻略中'], ['none', '--land', '未攻略'], ['soon', '--soon', '準備中']];
-  $('key').innerHTML = key.filter(k => n(k[0])).map(k => `<span style="--c:var(${k[1]})${k[3] ? `;--b:var(${k[3]})` : ''}">${k[2]}</span>`).join('');
-  const r = Core.rankOf(S); $('rkn').textContent = '棋力 ' + r.name; $('rks').textContent = S.n ? (r.next ? `${r.next}まで ${Math.max(1, Math.round((1 - r.prog) * 100))}%` : '最高位です') : 'まだ目安です'; $('rkb').style.width = r.prog * 100 + '%';
+  $('key').innerHTML = key.filter(k => n(k[0])).map(k => `<span style="--c:var(${k[1]})${k[3] ? `;--b:var(${k[3]})` : ''}">${k[2]}</span>`).join('') + '<span class="dia">2級の土台</span>';
+  const r = Core.rankOf(S); $('rkn').textContent = '棋力 ' + r.name; $('rks').textContent = S.n ? (r.next ? `${r.next}まで あと${Math.max(1, Math.round((1 - r.prog) * 100))}%` : '最高位です') : 'まだ目安です'; $('rkb').style.width = r.prog * 100 + '%';
   const cs = load('s'), cj = load('j'), T = Core.targets(S, true)[0], cap = T && S.areas[T].g >= 100 && !S.areas[T].own && !S.areas[T].lost;
   $('bS').innerHTML = `さくっと<small>${cs ? `続きから（${cs.n + 1}問目）` : '5問・約3分'}</small>`;
   $('bJ').innerHTML = `じっくり<small>${cj ? '続きから' : cap ? '占領に挑戦！' : '書いて考える1題'}</small>`;
@@ -51,7 +52,7 @@ function openArea(a) {
   sheet(`<p class="state">${isle(a)}・${ST[st]}</p><h2>${D.name}</h2><p>${line}</p>${st === 'part' ? `<div class="bar"><i style="width:${A.g}%"></i></div>` : ''}${n ? `<p>これまで ${n}問に答えて、${ok}問正解</p>` : ''}
     ${memo ? `<div class="memo"><b>要点メモ</b><ul>${memo.map(x => `<li>${tx(x)}</li>`).join('')}</ul></div>` : ''}
     <p><a href="${D.link}" target="_blank" rel="noopener">${D.own ? 'とけたろうさんの記事を読む' : 'とけたろうさんの公式集を見る'}</a></p>
-    <div class="dock">${ql ? `<div class="acts"><button class="go" data-act="s:${a}">さくっと<small>${st === 'soon' ? 'この土台を確かめる' : '5問・約3分'}</small></button>${Core.open(a) ? `<button class="go b" data-act="j:${a}">じっくり<small>1題・時間制限なし</small></button>` : ''}<button class="x" data-act="x">閉じる</button></div>` : '<div class="acts"><button class="x" data-act="x" style="flex:1">閉じる</button></div>'}</div>`);
+    <div class="dock">${ql ? `<div class="acts"><button class="go" data-act="s:${a}">さくっと<small>${st === 'soon' ? 'この土台を確かめる' : '5問'}</small></button>${Core.open(a) ? `<button class="go b" data-act="j:${a}">じっくり<small>1題</small></button>` : ''}<button class="x" data-act="x">閉じる</button></div>` : '<div class="acts"><button class="x" data-act="x" style="flex:1">閉じる</button></div>'}</div>`);
 }
 $('chart').addEventListener('click', e => { const g = e.target.closest('.t'); if (g) openArea(g.dataset.id); });
 $('chart').addEventListener('keydown', e => { const g = e.target.closest('.t'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openArea(g.dataset.id); } });
@@ -77,7 +78,7 @@ const load = k => good(store.get('cur.' + k));
 const drop = x => store.put('cur.' + slot(x.m), null);
 const whole = () => make(s.q, s.v);
 const qOf = c => (c.k === 'w' ? { ...BANK.terms[c.w].q, h: [] } : c.k === 'q' ? make(c.id, c.v) : c.k === 'st' ? whole().steps[c.i] : whole());
-const deal = c => { const q = qOf(c); c.h = 0; c.r = null; if (q.num === undefined) c.o = shuf([0, ...shuf(q.ng.map((_, i) => i + 1)).slice(0, 3)]); return c; };
+const deal = c => { const q = qOf(c); c.h = 0; c.r = null; if (q.num === undefined) c.o = shuf([0, ...shuf(q.ng.map((_, i) => i + 1)).slice(0, c.k === 'all' && s.m === 'b' ? 4 : 3)]); return c; };
 const begin = x => { s = { n: 0, looked: [], t0: Date.now(), sec: 0, ...x }; s.cards.forEach(c => { if (c.r === undefined) deal(c); }); keep(); resume(s); };
 const resume = x => { s = x; val = ''; show('play'); ask(); };
 const steps = only => (only || whole().steps.map((_, i) => i)).map(i => ({ k: 'st', i }));
@@ -174,6 +175,10 @@ function next() {
     s.cards.push(...s.looked.map(k => deal({ k: 'w', w: k, chk: 1 }))); s.looked = [];
     if (s.n >= s.cards.length) return finish();
   }
+  if (s.m === 't') {                                      // 腕試しは、直前の答えに応じて次の難しさを変える
+    const q = BANK.items[s.cards[s.n].id], lv = s.cards[s.n - 1].r === 1 ? 2 : 1, l = q ? Core.list('s', q.a).filter(x => x.lv === lv) : [];
+    if (q && q.lv !== lv && l.length) { const id = shuf(l)[0].id; s.cards[s.n] = deal({ k: 'q', id, v: Math.floor(Math.random() * variants(id)), p: 't' }); }
+  }
   keep(); ask();
 }
 
@@ -203,7 +208,7 @@ function finish() {
   }
   if (x.m === 'b') { castle = A[0].r === 1 && A[0].k === 'all'; const r = REGIONS[AREAS[BANK.items[x.q].a].region]; head = castle ? `${r.name}の島に、<br>城が建った！` : ''; F_.unshift(['ボス戦', castle ? `勝ちました<small>かかった時間は${Math.floor(x.sec / 60)}分${x.sec % 60}秒、目安は3分です。</small>` : 'まだ勝てていません<small>次は、別の数字か別の問題が出ます。</small>']); }
   const r0 = Core.rankOf(B), r1 = Core.rankOf(S), up = r1.p - r0.p;
-  F_.unshift([x.m === 't' ? '腕試し' : '正解', list.length > 1 ? `${list.length}${isJ() ? '手' : '問'}中 ${ok}${isJ() ? '手' : '問'}` : ok ? '正解' : '不正解']);
+  F_.unshift([x.m === 't' ? '腕試し' : list.length > 1 ? '正解' : '結果', list.length > 1 ? `${list.length}${isJ() ? '手' : '問'}中 ${ok}${isJ() ? '手' : '問'}` : ok ? '正解' : '不正解']);
   if (x.m === 't') { const weak = [...new Set(list.filter(c => c.r !== 1).map(areaOf))].filter(a => AREAS[a].base); F_.push(['2級の範囲で、先に確かめたい所', weak.length ? weak.map(a => AREAS[a].name).join('、') + '<small>関係する領地を攻めるときに、先に出します。</small>' : '見つかりませんでした']); }
   F_.push(['棋力', x.m === 't' ? `${r1.name}から始めます<small>39領地すべてを合わせた目安です。領地を攻めると上がっていきます。</small>` : r1.lv > r0.lv ? `${r0.name} → ${r1.name}に昇級` : r1.lv < r0.lv ? `${r0.name} → ${r1.name}` : `${r1.name}<small>${Math.abs(up) < 2e-4 ? '変わりません' : up > 0 ? `${r1.next}に近づきました` : '少し下がりました'}</small>`]);
   if (chk.length) F_.push(['調べた言葉', chk.map(c => `${BANK.terms[c.w].t}　${c.r === 1 ? '思い出せました' : 'もう一度出ます'}`).join('<br>')]);

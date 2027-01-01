@@ -50,7 +50,7 @@ const Core = (() => {
           if (it.lv < 2) A.gb += add; A.g = Math.min(100, A.g + add);
         }
         if (it.lv > 1) win(A, day, ok, e.h);
-        if (ok) { if (S.rev[e.q] && day >= S.rev[e.q]) delete S.rev[e.q]; } else if (!test) S.rev[e.q] = day + 1;
+        if (ok && e.h) S.rev[e.q] = day + 3; else if (ok) { if (day >= S.rev[e.q]) delete S.rev[e.q]; } else if (!test) S.rev[e.q] = day + 1;
       } else if (e.y === 'j' && Array.isArray(e.rs) && e.rs.length) {
         S.n++;
         const whole = !e.only && e.rs.length === 1, miss = e.rs.filter(r => r !== 1).length, clean = !e.h && (whole || e.only ? !miss : miss <= 1);
