@@ -49,11 +49,16 @@ const tests = {
     await rest(p, 'j'); assert.match(await p.textContent('#et'), /占領/); const l = await evs(p); assert.equal(l.filter(e => e.y === 'w').length, 1); const j = l.pop(); assert.deepEqual([j.y, j.cap, j.h, j.w], ['j', 1, 0, 1]);
     await p.click('#back'); assert.equal(await p.textContent('#nm'), '1'); assert.ok(await p.$('.t.mine.new[data-id=suitei1]')); await done(p);
   },
+  async 'どの領地の問題か分かる: 地図の目印、対局の小さな地図、場所の案内'() {
+    const p = await open(seed([ev(-9, { y: 't' }), ...FULL('suitei1')])); assert.match(await p.textContent('#bJ'), /最尤法の占領に挑戦/); assert.match(await p.textContent('.t[data-id=suitei1] .pin'), /挑戦/); assert.match(await p.textContent('.t[data-id=kentei4] .pin'), /次はここ/); assert.match(await p.textContent('#bS'), /ノンパラなど/);
+    await p.click('#bJ'); assert.match(await p.textContent('#kind'), /占領に挑戦推定の島「最尤法」/); assert.equal(await p.$$eval('#kind .spot .on', l => l.length), 1); await p.click('#kind'); const t = await p.textContent('#sheet'); assert.match(t, /最尤法（各種推定法）/); assert.match(t, /右上/); assert.match(t, /ミス1手以内/); await p.click('#sheet [data-act=x]'); assert.ok(await p.isVisible('#play'));
+    await p.click('#quit'); await p.click('#bS'); for (let k = 0; k < 5; k++) { assert.match(await p.textContent('#kind'), /島「/); await p.click('#skip'); await p.click('#next'); } await done(p);
+  },
   async 'ヒントを使うと占領は持ち越し'() { const p = await open(seed([ev(-9, { y: 't' }), ...FULL('suitei1')])); await p.click('#bJ'); await p.click('#hint'); await rest(p, 'j'); assert.match(await p.textContent('#ef'), /ヒントを使ったので、占領は/); await p.click('#back'); assert.equal(await p.textContent('#nm'), '0'); await done(p); },
   async '通しの1題: 途中で一手ずつに切り替える、間違えたら見直す'() {
     const all = [1, 2, 3, 4].map(i => ev(-5, { y: 'j', q: 'suitei1-j' + i, v: 0, rs: [1, 1, 1], h: 0, w: 1, cap: 0 })), p = await open(seed([ev(-9, { y: 't' }), ...all, ev(-5, { y: 'j', q: 'suitei1-j5', v: 0, rs: [1, 1], h: 0, w: 1, cap: 0 }), ev(-5, { y: 'j', q: 'suitei1-j6', v: 0, rs: [1, 1], h: 0, w: 1, cap: 0 })]));
-    await p.click('#bJ'); assert.ok(await p.isVisible('#alt')); await reply(p, 'j', false); await p.click('#walk'); await rest(p, 'j', k => k !== 1); const l = await evs(p); assert.deepEqual(l.slice(-2).map(e => [e.rs.length, !!e.only]), [[1, false], [l[l.length - 1].rs.length, true]]); await p.click('#back');
-    await p.click('#bJ'); await p.click('#alt'); await rest(p, 'j'); assert.ok(!(await evs(p)).pop().only); await done(p);
+    await p.click('#bJ'); assert.ok(await p.isVisible('#alt')); await reply(p, 'j', false); await p.click('#walk'); await rest(p, 'j', k => k !== 1); const l = await evs(p); assert.deepEqual(l.slice(-2).map(e => [e.rs.length, !!e.only]), [[1, false], [l[l.length - 1].rs.length, true]]); assert.match(await p.textContent('#ef'), /今日もう一度挑むときは/); await p.click('#back');
+    assert.doesNotMatch(await p.textContent('#bJ'), /最尤法/, '失敗した日の次は、別の領地'); await p.click('.t[data-id=suitei1]'); assert.match(await p.textContent('#sheet [data-act="j:suitei1"]'), /占領に挑戦/); await p.click('#sheet [data-act="j:suitei1"]'); assert.match(await p.textContent('#kind'), /占領に挑戦/); await p.click('#alt'); await rest(p, 'j'); assert.ok(!(await evs(p)).pop().only); await done(p);
   },
   async 'ボス戦: 勝つと城が建つ。負けると見直し'() {
     const b = Object.values(BANK.items).find(q => q.k === 'b' && AREAS[q.a].region === 'suitei'), p = await open(seed([ev(-9, { y: 't' }), TAKE('suitei1')])); assert.ok(b);

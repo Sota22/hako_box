@@ -2,6 +2,8 @@
 const $ = i => document.getElementById(i), safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = makeStore({ ls: (() => { try { return window.localStorage; } catch { return null; } })(), claude: window.claude });
 const ST = { mine: '自分の領地', warn: '自分の領地（奪われそう）', lost: '奪われた領地', part: '攻略中', none: '未攻略', soon: '準備中' };
+// 地図に書いてある短い名前と、正式な名前。似ていないときは両方を見せる
+const lab = a => AREAS[a].label.replace('|', ''), nm = a => (AREAS[a].name.includes(lab(a)) ? AREAS[a].name : `${lab(a)}（${AREAS[a].name}）`);
 const isle = a => REGIONS[AREAS[a].region].name + 'の島', own = st => st === 'mine' || st === 'warn';
 const shuf = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 let S, s = null, shown = 'map', fresh = [], toastT;                 // S: 今の状態、s: いま開いている対局
@@ -15,16 +17,25 @@ const close = id => { if ($(id).open) $(id).close(); };
 const sheet = (h, kind = '') => { $('sheet').innerHTML = h; $('sheet').dataset.kind = kind; if (!$('sheet').open) $('sheet').showModal(); $('sheet').scrollTop = 0; };
 
 /* ---------- 地図 ---------- */
+// 島1つの小さな地図。a の領地だけ赤くする。big なら名前も書く
+function spot(a, big) {
+  const m = MAP.find(x => x.id === AREAS[a].region), n = m.coast.match(/[\d.]+/g).map(Number), xs = n.filter((_, i) => !(i % 2)), ys = n.filter((_, i) => i % 2), x = Math.min(...xs) - 3, y = Math.min(...ys) - 3;
+  return `<svg class="spot" viewBox="${x} ${y} ${Math.max(...xs) - x + 3} ${Math.max(...ys) - y + 3}" role="img" aria-label="${isle(a)}の中の${lab(a)}の場所">${m.terr.map((t, i) => { const id = m.id + i, L = AREAS[id].label.split('|'); return `<path d="${t.d}" class="${id === a ? 'on' : ''}"/>${big ? `<text class="${id === a ? 'on' : ''}">${L.map((l, j) => `<tspan x="${t.x}" y="${t.y + (L.length > 1 ? -2.5 : 4.2) + j * 13}">${l}</tspan>`).join('')}</text>` : ''}`; }).join('')}</svg>`;
+}
+const ripe = a => { const A = S.areas[a]; return A.g >= 100 && !A.own && !A.lost; };            // 目盛りが満ちて、占領に挑める
+const PLACE = { kakuritsu: '左上', bunpu: '上の真ん中', suitei: '右上', kentei: '左', kaiki: '真ん中', jikken: '右', tahen: '左下', katei: '下の真ん中', model: '右下' };
 function drawMap(news = []) {
+  const pin = { [Core.targets(S)[0]]: '次はここ' }; for (const a in AREAS) if (ripe(a)) pin[a] = '挑戦！';
   let d = '<defs><pattern id="wv" width="24" height="12" patternUnits="userSpaceOnUse"><g fill="none" stroke="#285f94" stroke-width="1"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/><circle cx="0" cy="18" r="11"/><circle cx="24" cy="18" r="11"/></g></pattern></defs><rect x="-240" width="840" height="462" fill="url(#wv)"/>';
   for (const m of MAP) {
     d += `<path d="${m.coast}" fill="#3d80ae" stroke="#3d80ae" stroke-width="9" stroke-linejoin="round"/><path d="${m.coast}" fill="#0f2c4a" transform="translate(0 5)"/>`;
     m.terr.forEach((t, i) => {
       const id = m.id + i, A = AREAS[id], st = Core.statusOf(S, id), L = A.label.split('|'), o = own(st), y = t.y + (o ? 7 : 0) + (L.length > 1 ? -2.5 : 4.2);
-      d += `<g class="t ${st} ${news.includes(id) ? 'new' : ''}" data-id="${id}" role="button" tabindex="0" aria-label="${A.name}、${ST[st]}"><path d="${t.d}"/>`;
+      d += `<g class="t ${st} ${news.includes(id) ? 'new' : ''}" data-id="${id}" role="button" tabindex="0" aria-label="${nm(id)}、${ST[st]}${pin[id] ? `、${pin[id]}` : ''}"><path d="${t.d}"/>`;
       if (st === 'part') { const h = (t.b - t.t) * S.areas[id].g / 100; d += `<clipPath id="c${id}"><path d="${t.d}"/></clipPath><rect class="pt" clip-path="url(#c${id})" x="${t.x - 50}" y="${t.b - h}" width="100" height="${h}"/><path d="${t.d}" style="fill:none"/>`; }
       if (o) d += `<g class="flag" pointer-events="none"><path d="M${t.x - 5} ${t.y - 5}v-15" style="stroke:#fff;stroke-width:1.8;fill:none"/><path d="M${t.x - 4} ${t.y - 20}h11v9h-11z" style="fill:${st === 'warn' ? '#f7bd34' : '#fff'};stroke:none"/></g>`;
-      if (A.base && !o) d += `<path d="M${t.x} ${t.y - (L.length > 1 ? 22 : 15)}l3.4 3.4-3.4 3.4-3.4-3.4z" style="fill:var(--sea);stroke:none" pointer-events="none"/>`;
+      if (pin[id]) { const w = pin[id].length * 10 + 8, h = y - (L.length > 1 ? 26 : 26); d += `<g class="pin" pointer-events="none"><rect x="${t.x - w / 2}" y="${h}" width="${w}" height="14" rx="7"/><text x="${t.x}" y="${h + 10.5}">${pin[id]}</text></g>`; }
+      else if (A.base && !o) d += `<path d="M${t.x} ${t.y - (L.length > 1 ? 22 : 15)}l3.4 3.4-3.4 3.4-3.4-3.4z" style="fill:var(--sea);stroke:none" pointer-events="none"/>`;
       d += `<text>${L.map((x, j) => `<tspan x="${t.x}" y="${y + j * 13}">${x}</tspan>`).join('')}</text></g>`;
     });
     const n = REGIONS[m.id].name;
@@ -41,22 +52,30 @@ function goMap() {
   const key = [['mine', '--mine', '自分の領地'], ['warn', '--mine', '奪われそう', '--warn'], ['lost', '--lost', '奪われた'], ['part', '--part', '攻略中'], ['none', '--land', '未攻略'], ['soon', '--soon', '準備中']];
   $('key').innerHTML = key.filter(k => n(k[0])).map(k => `<span style="--c:var(${k[1]})${k[3] ? `;--b:var(${k[3]})` : ''}">${k[2]}</span>`).join('') + '<span class="dia">2級の土台</span>';
   const r = Core.rankOf(S); $('rkn').textContent = '棋力 ' + r.name; $('rks').textContent = S.n ? (r.next ? `${r.next}まで あと${Math.max(1, Math.round((1 - r.prog) * 100))}%` : '最高位です') : 'まだ目安です'; $('rkb').style.width = r.prog * 100 + '%';
-  const cs = load('s'), cj = load('j'), T = Core.targets(S, true)[0], cap = T && S.areas[T].g >= 100 && !S.areas[T].own && !S.areas[T].lost;
-  $('bS').innerHTML = `さくっと<small>${cs ? `続きから（${cs.n + 1}問目）` : '5問・約3分'}</small>`;
-  $('bJ').innerHTML = `じっくり<small>${cj ? '続きから' : cap ? '占領に挑戦！' : '書いて考える1題'}</small>`;
+  const cs = load('s'), cj = load('j'), J = Core.aimJ(S), T = Core.targets(S)[0], at = cj && BANK.items[cj.q].a;
+  $('bS').innerHTML = `さくっと<small>${cs ? `続きから（${cs.n + 1}問目）` : S.n && T ? `${lab(T)}など5問` : '5問・約3分'}</small>`;
+  $('bJ').innerHTML = `じっくり<small>${cj ? `${lab(at)}の続きから` : J && J.cap ? `<span>${lab(J.a)}の</span><span>占領に挑戦</span>` : S.n && J ? `${lab(J.a)}の1題` : '書いて考える1題'}</small>`;
   const h = Object.keys(S.holds).length; $('bH').textContent = h ? `持ち帰り ${h}` : '持ち帰り'; $('bH').disabled = !h;
   show('map');
 }
-function openArea(a) {
-  const A = S.areas[a], st = Core.statusOf(S, a), D = AREAS[a], ql = Core.list('s', a).length, left = A.due - S.day;
-  const line = { mine: `いまは安全です。${left}日後に復習の時期が来ます。`, warn: 'さくっとで1問正解すれば守れます。', lost: `標準以上の問題にあと${2 - A.back}問正解すれば、取り返せます。`,
+function lineOf(a) {
+  const A = S.areas[a], st = Core.statusOf(S, a), ql = Core.list('s', a).length, left = A.due - S.day;
+  return { mine: `いまは安全です。${left}日後に復習の時期が来ます。`, warn: 'さくっとで1問正解すれば守れます。', lost: `標準以上の問題にあと${2 - A.back}問正解すれば、取り返せます。`,
     part: A.g >= 100 ? '目盛りが満ちました。じっくりの1題で、占領に挑めます。' : `攻略の目盛り ${Math.floor(A.g)}%。満ちたら、じっくりの1題で占領に挑めます。`, none: 'まだ攻めていません。問題を解くと、攻略の目盛りが増えます。', soon: ql ? '2級の範囲の「土台」です。今は確認の問題だけがあり、準1級の問題は準備中です。' : '問題は準備中です。' }[st];
+}
+// 解いている問題の領地が、地図のどこにあるか
+function where(a) {
+  const A = S.areas[a], cap = s && s.cap;
+  sheet(`<p class="state">${cap ? '占領に挑戦しています' : '解いている問題の領地'}</p><h2>${nm(a)}</h2><p>地図の${PLACE[AREAS[a].region]}にある「${isle(a)}」の、赤い所です。</p>${spot(a, true)}<p>${cap ? `この1題を、ヒントを使わずに${s.md === 'whole' ? '正解する' : 'ミス1手以内で解く'}と、占領できます。言葉の意味を調べたときは、最後にその意味も思い出してください。` : lineOf(a)}</p><div class="acts"><button class="x" data-act="x" style="flex:1">問題に戻る</button></div>`);
+}
+function openArea(a) {
+  const A = S.areas[a], st = Core.statusOf(S, a), D = AREAS[a], ql = Core.list('s', a).length, line = lineOf(a);
   const qs = Object.values(BANK.items).filter(q => q.a === a).map(q => S.q[q.id]).filter(Boolean), n = qs.reduce((t, q) => t + q.n, 0), ok = qs.reduce((t, q) => t + q.ok, 0), memo = BANK.memo[a];
-  sheet(`<p class="state">${isle(a)}・${ST[st]}</p><h2>${D.name}</h2><p>${line}</p>${st === 'part' ? `<div class="bar"><i style="width:${A.g}%"></i></div>` : ''}${n ? `<p>これまで ${n}問に答えて、${ok}問正解</p>` : ''}
+  sheet(`<p class="state">${isle(a)}・${ST[st]}</p><h2>${nm(a)}</h2><p>${line}</p>${st === 'part' ? `<div class="bar"><i style="width:${A.g}%"></i></div>` : ''}${n ? `<p>これまで ${n}問に答えて、${ok}問正解</p>` : ''}
     ${READ[a] ? `<button class="rdgo" data-act="rd:${a}">${store.get('rd.' + a) ? '解説の続きを読む' : '解説を読む'}<small>全${READ[a].length}ページ。図を動かしながら、初めから説明します</small></button>` : ''}
     ${memo ? `<div class="memo"><b>要点メモ</b><ul>${memo.map(x => `<li>${tx(x)}</li>`).join('')}</ul></div>` : ''}
     <p><a href="${D.link}" target="_blank" rel="noopener">${D.own ? 'とけたろうさんの記事を読む' : 'とけたろうさんの公式集を見る'}</a></p>
-    <div class="dock">${ql ? `<div class="acts"><button class="go" data-act="s:${a}">さくっと<small>${st === 'soon' ? 'この土台を確かめる' : '5問'}</small></button>${Core.open(a) ? `<button class="go b" data-act="j:${a}">じっくり<small>1題</small></button>` : ''}<button class="x" data-act="x">閉じる</button></div>` : '<div class="acts"><button class="x" data-act="x" style="flex:1">閉じる</button></div>'}</div>`);
+    <div class="dock">${ql ? `<div class="acts"><button class="go" data-act="s:${a}">さくっと<small>${st === 'soon' ? 'この土台を確かめる' : '5問'}</small></button>${Core.open(a) ? `<button class="go b" data-act="j:${a}">じっくり<small>${ripe(a) ? '占領に挑戦' : '1題'}</small></button>` : ''}<button class="x" data-act="x">閉じる</button></div>` : '<div class="acts"><button class="x" data-act="x" style="flex:1">閉じる</button></div>'}</div>`);
 }
 $('chart').addEventListener('click', e => { const g = e.target.closest('.t'); if (g) openArea(g.dataset.id); });
 $('chart').addEventListener('keydown', e => { const g = e.target.closest('.t'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openArea(g.dataset.id); } });
@@ -70,7 +89,7 @@ $('bJ').onclick = () => { const c = load('j'); if (c) resume(c); else startJ(); 
 $('bB').onclick = () => sheet(`<h2>ボス戦</h2><p>本番と同じ長さの問題を、ヒントも言葉のカードもなしで解きます。メモと電卓は使えます。勝つと、島に城が建ちます。</p><ul class="list" style="margin-top:12px">${(c => (c && c.m === 'b' ? `<li><button data-act="r">途中のボス戦の続き<small>${BANK.items[c.q].name}</small></button></li>` : ''))(load('j'))}${Object.values(REGIONS).filter(r => Core.bossesOf(r.id).length).map(r => {
   const p = r.areas.filter(Core.open), need = Math.ceil(p.length / 2), on = Core.bossOpen(S, r.id);
   return `<li><button data-act="b:${r.id}" ${on ? '' : 'disabled'}>${r.name}の島${S.castles[r.id] ? '（城あり）' : ''}<small>${on ? '挑めます。目安は3分、長くかかっても続けられます' : `公開中の${p.length}領地のうち${need}つを占領すると挑めます`}</small></button></li>`; }).join('')}</ul><div class="acts"><button class="x" data-act="x" style="flex:1">閉じる</button></div>`);
-$('bH').onclick = () => sheet(`<h2>持ち帰った問題</h2><p>メモごと残っています。スマホで持ち帰り、家のパソコンで続きを解くこともできます。</p><ul class="list" style="margin-top:12px">${Object.values(S.holds).reverse().map(e => `<li><button data-act="h:${safe(e.i)}">${BANK.items[e.q].name}<small>${e.ses && e.ses.m === 'b' ? 'ボス戦・' : ''}${AREAS[BANK.items[e.q].a].name}・${S.day - Core.dayOf(e.t) ? `${S.day - Core.dayOf(e.t)}日前` : '今日'}</small></button></li>`).join('')}</ul><div class="acts"><button class="x" data-act="x" style="flex:1">閉じる</button></div>`);
+$('bH').onclick = () => sheet(`<h2>持ち帰った問題</h2><p>メモごと残っています。スマホで持ち帰り、家のパソコンで続きを解くこともできます。</p><ul class="list" style="margin-top:12px">${Object.values(S.holds).reverse().map(e => `<li><button data-act="h:${safe(e.i)}">${BANK.items[e.q].name}<small>${e.ses && e.ses.m === 'b' ? 'ボス戦・' : ''}${nm(BANK.items[e.q].a)}・${S.day - Core.dayOf(e.t) ? `${S.day - Core.dayOf(e.t)}日前` : '今日'}</small></button></li>`).join('')}</ul><div class="acts"><button class="x" data-act="x" style="flex:1">閉じる</button></div>`);
 const hello = () => sheet(`<h2>ようこそ、統計の陣へ</h2><p>準1級の範囲を39の領地に分けた、陣取りのゲームです。</p><div class="memo"><ul><li><b>さくっと</b>：書かずに答えられる5問。電車で3分。</li><li><b>じっくり</b>：メモに書いて考える1題。時間制限はありません。</li><li>放っておいた領地は、忘れたころに奪われそうになります。問題を解いて守ってください。</li></ul></div><p>はじめに10問の腕試しをすると、実力に合う問題から始まります。分からない問題は「わからない」で構いません。</p><div class="acts"><button class="go" data-act="t">腕試しを始める<small>10問・約5分</small></button><button class="x" data-act="skip">飛ばす</button></div>`, 'hello');
 
 /* ---------- 対局 ---------- */
@@ -141,8 +160,8 @@ function ask() {
   still();
   const c = s.cards[s.n], J = isJ(), it = c.k === 'w' ? null : BANK.items[c.k === 'q' ? c.id : s.q];
   $('fb').hidden = true; $('tools').hidden = false;
-  const name = it && AREAS[it.a].name;
-  $('kind').textContent = c.k === 'w' ? `${c.chk ? '思い出しチェック' : '言葉の復習'}　${BANK.terms[c.w].t}` : !J ? `${AREAS[it.a].base && c.p === 'a' && !Core.open(it.a) ? '土台' : KIND[c.p]}　${name}` : s.walk ? `一手ずつ見直し　${it.name}` : s.m === 'b' ? `ボス戦　${it.name}` : `${s.only ? 'つまずいた手の復習' : s.cap ? '占領に挑戦' : '攻め'}　${name}`;
+  const text = c.k === 'w' ? `${c.chk ? '思い出しチェック' : '言葉の復習'}　${BANK.terms[c.w].t}` : !J ? `${AREAS[it.a].base && c.p === 'a' && !Core.open(it.a) ? '土台' : KIND[c.p]}` : s.walk ? `一手ずつ見直し　${it.name}` : s.m === 'b' ? `ボス戦　${it.name}` : `${s.only ? 'つまずいた手の復習' : s.cap ? '占領に挑戦' : '攻め'}`, here = it && !s.walk && s.m !== 'b' ? it.a : '';
+  $('kind').innerHTML = here ? `${spot(here)}<span>${text}<small>${isle(here)}「${lab(here)}」　›</small></span>` : text; $('kind').disabled = !here; $('kind').onclick = () => where(here);
   $('case').innerHTML = caseHtml(c); $('tip').hidden = !$('play').querySelector('.case .w') || c.k === 'w';
   $('hold').hidden = s.m !== 'j' || s.walk || c.k === 'w'; $('memob').hidden = $('calcb').hidden = !J || c.k === 'w'; $('hint').hidden = !qOf(c).h.length || s.m === 't';
   $('clock').hidden = s.m !== 'b' || s.walk; tick0();
@@ -232,20 +251,20 @@ function finish() {
   const list = A.filter(c => c.k !== 'w'), ok = list.filter(c => c.r === 1).length, areas = [...new Set(list.map(areaOf))], F_ = [];
   let head = '', castle = false;
   for (const a of areas) {
-    const p = B.areas[a], q = S.areas[a], n = AREAS[a].name, b0 = Core.statusOf(B, a), left = q.due - S.day;
+    const p = B.areas[a], q = S.areas[a], n = nm(a), b0 = Core.statusOf(B, a), left = q.due - S.day;
     if (AREAS[a].base && !Core.open(a)) continue;
-    if (!p.own && q.own) { fresh.push(a); head = `${n}、<br>${p.lost ? '奪還！' : '占領！'}`; F_.push([n, `${p.lost ? '取り返しました' : '占領しました'}<small>次の復習は${left}日後です。</small>`]); }
+    if (!p.own && q.own) { fresh.push(a); head = `${lab(a)}、<br>${p.lost ? '奪還！' : '占領！'}`; F_.push([n, `${p.lost ? '取り返しました' : '占領しました'}<small>次の復習は${left}日後です。</small>`]); }
     else if (q.lost) F_.push([n, `${p.own ? '奪われていました<small>' : ''}取り返すまで、あと${2 - q.back}問${p.own ? 'です。</small>' : ''}`]);
     else if (b0 === 'warn') { const win = q.iv >= p.iv; if (q.due !== p.due || q.iv !== p.iv) F_.push(['守り　' + n, win ? `守りました<small>次の復習は${left}日後です。${q.iv === p.iv && p.iv < 4 ? 'ヒントを使ったので、間隔は変わりません。' : ''}</small>` : `守りが弱くなりました<small>まだ奪われてはいません。${Math.max(1, left)}日後にもう一度出ます。</small>`]); }
     else if (!q.own) {
-      const why = x.cap && !x.walk && x.m === 'j' ? (x.hinted || A.some(c => c.h) ? 'ヒントを使ったので、占領は次の機会に持ち越しです。' : A.filter(c => c.r !== 1).length > (x.md === 'whole' ? 0 : 1) ? '占領の条件は、ミス1手以内です。次は別の問題で挑めます。' : 'まだ思い出せない言葉があったので、占領は次の機会に持ち越しです。') : q.g >= 100 && p.g < 100 ? '目盛りが満ちました。次は、じっくりの1題で占領に挑めます。' : '';
-      if (q.g > p.g || why) F_.push(['攻め　' + n, `目盛り ${Math.floor(p.g)}% → ${Math.floor(q.g)}%<span class="bar"><i style="width:${q.g}%"></i></span>${why ? `<small>${why}</small>` : ''}`]);
+      const why = x.cap && x.m === 'j' ? (x.walk ? '通しの1題は、正解すると占領できます。次は別の問題で挑めます。' : x.hinted || A.some(c => c.h) ? 'ヒントを使ったので、占領は次の機会に持ち越しです。' : A.filter(c => c.r !== 1).length > (x.md === 'whole' ? 0 : 1) ? (x.md === 'whole' ? '通しの1題は、正解すると占領できます。次は別の問題で挑めます。' : '占領の条件は、ミス1手以内です。次は別の問題で挑めます。') : 'まだ思い出せない言葉があったので、占領は次の機会に持ち越しです。') : q.g >= 100 && p.g < 100 ? '目盛りが満ちました。次は、じっくりの1題で占領に挑めます。' : '';
+      if (q.g > p.g || why) F_.push(['攻め　' + n, `目盛り ${Math.floor(p.g)}% → ${Math.floor(q.g)}%<span class="bar"><i style="width:${q.g}%"></i></span>${why ? `<small>${why}${x.cap ? '今日もう一度挑むときは、地図でこの領地を押して「じっくり」を選んでください。' : ''}</small>` : ''}`]);
     }
   }
   if (x.m === 'b') { castle = A[0].r === 1 && A[0].k === 'all'; const r = REGIONS[AREAS[BANK.items[x.q].a].region]; head = castle ? `${r.name}の島に、<br>城が建った！` : ''; F_.unshift(['ボス戦', castle ? `勝ちました<small>かかった時間は${Math.floor(x.sec / 60)}分${x.sec % 60}秒、目安は3分です。</small>` : 'まだ勝てていません<small>次は、別の数字か別の問題が出ます。</small>']); }
   const r0 = Core.rankOf(B), r1 = Core.rankOf(S), up = r1.p - r0.p;
   F_.unshift([x.m === 't' ? '腕試し' : list.length > 1 ? '正解' : '結果', list.length > 1 ? `${list.length}${isJ() ? '手' : '問'}中 ${ok}${isJ() ? '手' : '問'}` : ok ? '正解' : '不正解']);
-  if (x.m === 't') { const weak = [...new Set(list.filter(c => c.r !== 1).map(areaOf))].filter(a => AREAS[a].base); F_.push(['2級の範囲で、先に確かめたい所', weak.length ? weak.map(a => AREAS[a].name).join('、') + '<small>関係する領地を攻めるときに、先に出します。</small>' : '見つかりませんでした']); }
+  if (x.m === 't') { const weak = [...new Set(list.filter(c => c.r !== 1).map(areaOf))].filter(a => AREAS[a].base); F_.push(['2級の範囲で、先に確かめたい所', weak.length ? weak.map(nm).join('、') + '<small>関係する領地を攻めるときに、先に出します。</small>' : '見つかりませんでした']); }
   F_.push(['棋力', x.m === 't' ? `${r1.name}から始めます<small>39領地すべてを合わせた目安です。領地を攻めると上がっていきます。</small>` : r1.lv > r0.lv ? `${r0.name} → ${r1.name}に昇級` : r1.lv < r0.lv ? `${r0.name} → ${r1.name}` : `${r1.name}<small>${Math.abs(up) < 2e-4 ? '変わりません' : up > 0 ? `${r1.next}に近づきました` : '少し下がりました'}</small>`]);
   if (chk.length) F_.push(['調べた言葉', chk.map(c => `${BANK.terms[c.w].t}　${c.r === 1 ? '思い出せました' : 'もう一度出ます'}`).join('<br>')]);
   $('et').innerHTML = head || (x.m === 't' ? '腕試し、完了' : ok / list.length >= 0.75 ? 'よい一局でした' : '次につながる一局');
@@ -288,7 +307,7 @@ let rd = null;                                               // 開いている�
 function openRead(a, n) {
   const l = READ[a], c = l[n = Math.max(0, Math.min(l.length - 1, n))]; rd = [a, n]; store.put('rd.' + a, n);
   $('rdp').innerHTML = l.map((_, i) => `<i class="${i === n ? 'now' : i < n ? 'ok' : ''}">${i + 1}</i>`).join('');
-  $('rdk').textContent = `${AREAS[a].name}の解説`; $('rdh').textContent = c.t; $('rdb').innerHTML = tx(c.b);
+  $('rdk').textContent = `${nm(a)}の解説`; $('rdh').textContent = c.t; $('rdb').innerHTML = tx(c.b);
   $('rdb').querySelectorAll('[data-fig]').forEach(f => c.figs[f.dataset.fig](f));
   $('rd0').disabled = !n; $('rd1').textContent = n < l.length - 1 ? '次へ' : 'さくっとで確かめる';
   still(); show('read'); scrollTo(0, 0);
@@ -353,14 +372,14 @@ $('rank').onclick = $('bR').onclick = () => {
   const days = new Set(store.ev.filter(e => 'sjb'.includes(e.y)).map(e => Core.dayOf(e.t))).size, weak = act.filter(a => st(a)[0] > 2).sort((x, y) => S.areas[x].th - S.areas[y].th).slice(0, 4), rev = Object.values(S.rev).filter(d => d <= S.day + 1).length + Object.values(S.redo).length + Object.values(S.words).filter(w => w.due <= S.day + 1).length;
   $('recb').innerHTML = `<div class="big">棋力の目安<strong>${r.name}</strong><span class="bar"><i style="width:${r.prog * 100}%"></i></span><p style="margin-top:8px">39領地すべての、標準の問題を自力で解ける見込みから計算しています。初段が、合格に届く力の目安です。${r.full ? '' : `今は問題のない領地があるため、公開中の領地だけで届くのは${r.cap}までです。`}</p></div>
     <h3>これまで</h3><div class="big">${S.n}問を解き、${days}日遊びました<br>明日までに出る復習　${rev}件</div>
-    ${weak.length ? `<h3>伸びしろのある領地</h3><ul class="list">${weak.map(a => `<li><button data-a="${a}">${AREAS[a].name}<small>${st(a)[0]}問中 ${st(a)[1]}問正解・${ST[Core.statusOf(S, a)]}</small></button></li>`).join('')}</ul>` : ''}
+    ${weak.length ? `<h3>伸びしろのある領地</h3><ul class="list">${weak.map(a => `<li><button data-a="${a}">${nm(a)}<small>${st(a)[0]}問中 ${st(a)[1]}問正解・${ST[Core.statusOf(S, a)]}</small></button></li>`).join('')}</ul>` : ''}
     <h3>言葉のカード</h3><div class="chips">${Object.keys(BANK.terms).filter((k, i, l) => l.findIndex(x => BANK.terms[x].b === BANK.terms[k].b) === i).sort((a, b) => a.localeCompare(b, 'ja')).map(k => `<button data-t="${k}">${BANK.terms[k].t}</button>`).join('')}</div>
     <h3>記録の保存</h3><p>${{ ok: 'Claudeのアカウントに保存しています。スマホとパソコンのどちらで開いても、同じ記録で続けられます。', wait: 'いまはこの端末に保存しています。通信が戻ると、アカウントにも自動で保存します。', local: 'この端末にだけ保存しています。' }[store.state]}</p>
     <div class="acts col"><button class="wide" id="copy">記録の要約をコピー</button><button class="wide" id="retest">腕試しをもう一度する</button></div>
     <p style="margin-top:16px">領地の順番と用語は、<a style="color:#fff" href="https://note.com/tak661/n/n0e5d78f6563b" target="_blank" rel="noopener">とけたろうさんの準1級講座</a>に合わせています。問題と解説は、このゲームのために作ったものです。</p>`;
   $('retest').onclick = startT;
   $('copy').onclick = async () => {
-    const t = `統計の陣の記録\n棋力 ${r.name}、${S.n}問、${days}日\n` + act.map(a => `${AREAS[a].name}：${ST[Core.statusOf(S, a)]}、${st(a)[0]}問中${st(a)[1]}問正解`).join('\n') + '\n間違えたままの問題：' + Object.keys(S.rev).concat(Object.keys(S.redo)).map(id => id).join('、');
+    const t = `統計の陣の記録\n棋力 ${r.name}、${S.n}問、${days}日\n` + act.map(a => `${nm(a)}：${ST[Core.statusOf(S, a)]}、${st(a)[0]}問中${st(a)[1]}問正解`).join('\n') + '\n間違えたままの問題：' + Object.keys(S.rev).concat(Object.keys(S.redo)).map(id => id).join('、');
     try { await navigator.clipboard.writeText(t); toast('コピーしました。Claudeとの会話に貼ると、苦手な所を相談できます。'); } catch { toast('この画面ではコピーできませんでした。'); }
   };
   show('rec');

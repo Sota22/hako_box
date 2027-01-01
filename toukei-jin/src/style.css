@@ -32,6 +32,7 @@ h1{font:400 34px/1.1 var(--brush)}
 .t.pick>path:first-child,.t:focus-visible>path:first-child{stroke:var(--ink);stroke-width:3}
 .t.new>path:first-child{animation:take 1.1s ease-out}
 @keyframes take{0%{fill:var(--land)}40%{fill:#fff}100%{fill:var(--mine)}}
+.t .pin rect{fill:#fff;stroke:var(--mine);stroke-width:1.4}.t .pin text{font-size:10px;fill:var(--mine)!important}
 .flag{animation:none}.t.new .flag{animation:drop .7s .5s backwards cubic-bezier(.3,1.5,.6,1)}
 @keyframes drop{from{transform:translateY(-34px);opacity:0}}
 .isle{font:400 15px var(--brush);fill:#fff;text-anchor:middle}
@@ -44,7 +45,7 @@ h1{font:400 34px/1.1 var(--brush)}
 .sub button{flex:1;border:2px solid #6d9cc3;border-radius:12px;font-weight:700;font-size:15px;white-space:nowrap;padding:0 4px}
 .sub button:disabled{opacity:.45}
 .go{flex:1;background:var(--mine);color:#fff;font-weight:900;font-size:18px;line-height:1.25;border-radius:12px;padding:9px 12px;box-shadow:0 4px 0 var(--mine2)}
-.go small{display:block;font-size:13px;font-weight:500}
+.go small{display:block;font-size:13px;font-weight:500}.go small span{display:inline-block}
 .go.b{background:#fff;color:var(--sea);box-shadow:0 4px 0 #9fbdd1}
 .go:active{transform:translateY(3px);box-shadow:0 1px 0 var(--mine2)}
 .home{flex:0 0 104px;border:2px solid #fff;border-radius:12px;font-weight:700;font-size:15px;line-height:1.3}
@@ -59,6 +60,11 @@ h1{font:400 34px/1.1 var(--brush)}
 .pips i.now{box-shadow:inset 0 0 0 2px #fff}
 .pips i.ok{background:var(--mine)}.pips i.ng{background:#7d93a8}
 .kind{font-weight:900;font-size:15px;padding:6px 4px 0}
+button.kind{display:flex;align-items:center;gap:10px;width:100%;text-align:left;line-height:1.35;min-height:0}button.kind:disabled{cursor:default}
+.kind small{display:block;font-size:14px;font-weight:500}.kind .spot{flex:none;height:42px;width:48px}
+.spot path{fill:#9db9c4;stroke:var(--sea);stroke-width:2}.spot .on{fill:var(--mine);stroke:#fff}
+dialog .spot{display:block;height:190px;margin:12px auto 0;max-width:100%}dialog .spot path{fill:var(--land);stroke:#fff}dialog .spot path.on{fill:var(--mine)}
+.spot text{font-weight:700;font-size:12px;text-anchor:middle;fill:var(--ink)}.spot text.on{fill:#fff;stroke:none}
 .case{padding:2px 4px 0;font-size:16px;line-height:1.6}
 .case:empty{display:none}
 .want{margin-top:6px;padding-top:6px;border-top:1px solid #4a79a6}

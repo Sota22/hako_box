@@ -108,7 +108,8 @@ const Core = (() => {
 
   function pickS(S, rnd, area) {
     const out = [], used = new Set(), put = (q, p) => { if (!q || used.has(q.id) || out.length >= 5) return false; used.add(q.id); out.push({ id: q.id, v: vOf(S, q.id, rnd), p }); return true; };
-    const from = (a, p, min = 1) => { const A = S.areas[a]; return put(choose(S, list('s', a).filter(q => !used.has(q.id) && q.lv >= (A.lost ? 2 : min)), rnd), p); };
+    const today = q => S.q[q.id] && S.q[q.id].day === S.day;
+    const from = (a, p, min = 1, fresh) => { const A = S.areas[a]; return put(choose(S, list('s', a).filter(q => !used.has(q.id) && q.lv >= (A.lost ? 2 : min) && !(fresh && today(q))), rnd), p); };
     const due = Object.keys(AREAS).filter(a => statusOf(S, a) === 'warn' && (!area || a === area) && list('s', a).some(q => q.lv > 1)).sort((x, y) => S.areas[x].due - S.areas[y].due);
     due.slice(0, 2).forEach(a => from(a, 'd', 2));
     const rev = [...Object.entries(S.words).filter(([k, w]) => w.due <= S.day && BANK.terms[k]).map(([k, w]) => [w.due, { w: k, p: 'r' }]),
@@ -116,10 +117,12 @@ const Core = (() => {
     if (rev.length) { const c = rev[0][1]; if (c.w) out.push(c); else put(BANK.items[c.id], 'r'); }
     const T = targets(S).filter(a => a !== area), main = area && list('s', area).length ? area : T[0];
     if (!area && main) { const weak = AREAS[main].pre.filter(a => kiso(a).some(q => S.q[q.id] && !S.q[q.id].last && S.q[q.id].day < S.day && !S.rev[q.id])); if (weak.length) put(choose(S, kiso(weak[0]).filter(q => !used.has(q.id)), rnd), 'a'); }
-    const other = T.filter(a => a !== main).slice(0, 2);
+    // 同じ所ばかりにしない。攻める領地から3問まで、残りは次の2領地から。今日もう出した問題は、ほかの領地にまだの問題があるうちは出さない
+    if (!area) {
+      const other = T.filter(a => a !== main).slice(0, 2), per = {}, go = a => a && (per[a] || 0) < 3 && from(a, 'a', 1, true) && (per[a] = (per[a] || 0) + 1);
+      for (const a of [main, other[0], main, other[1], main]) if (out.length < 5 && !go(a)) T.some(go);
+    }
     while (out.length < 5) {
-      const last = out.length === 4 && !area && other.length;      // 最後の1問は別の領地から。まとめて同じ所ばかりにしない
-      if (last && from(pick(other, rnd), 'a')) break;
       if (main && from(main, 'a')) continue;
       const a = T.find(x => list('s', x).some(q => !used.has(q.id))); if (!a || !from(a, 'a')) break;
     }
@@ -128,12 +131,18 @@ const Core = (() => {
     return out;
   }
 
-  function pickJ(S, rnd, area) {
+  // 次のじっくりの領地。占領に挑める領地 → つまずいた題の復習 → 攻める領地。今日もう1題解いた領地と、今日の挑戦に失敗した領地は後回し（領地を選べば、すぐ挑み直せる）
+  function aimJ(S, area) {
     const held = new Set(Object.values(S.holds).map(h => h.q));             // 持ち帰り中の題は出さない
     const redo = Object.entries(S.redo).filter(([id, r]) => r.due <= S.day && BANK.items[id] && !held.has(id) && (!area || BANK.items[id].a === area)).sort((a, b) => a[1].due - b[1].due)[0];
-    const T = targets(S, true), a = area && list('j', area).length ? area : T[0]; if (!a) return null;
-    const A = S.areas[a], cap = A.g >= 100 && !A.own && !A.lost;
-    if (redo && !cap) { const q = BANK.items[redo[0]], v = vOf(S, q.id, rnd), n = (make(q.id, v).steps || []).length, only = redo[1].only.filter(i => i < n); if (only.length) return { id: q.id, v, mode: 'step', cap: false, only }; if (!redo[1].only.length) return { id: q.id, v, mode: n && !(S.q[q.id] && S.q[q.id].all) ? 'step' : 'whole', cap: false, only: null }; }
+    const T = targets(S, true), ripe = x => S.areas[x].g >= 100 && !S.areas[x].own && !S.areas[x].lost, today = id => S.q[id] && S.q[id].day === S.day, tired = x => !S.areas[x].lost && (ripe(x) ? S.areas[x].fail && today(S.areas[x].fail) : list('j', x).some(q => today(q.id)));
+    const a = area && list('j', area).length ? area : T.slice(0, 3).find(x => !tired(x)) || T[0]; if (!a) return null;
+    const cap = ripe(a); return { a: redo && !cap ? BANK.items[redo[0]].a : a, cap, redo: cap ? null : redo, held };
+  }
+  function pickJ(S, rnd, area) {
+    const aim = aimJ(S, area); if (!aim) return null;
+    const { a, cap, redo, held } = aim, A = S.areas[a];
+    if (redo) { const q = BANK.items[redo[0]], v = vOf(S, q.id, rnd), n = (make(q.id, v).steps || []).length, only = redo[1].only.filter(i => i < n); if (only.length) return { id: q.id, v, mode: 'step', cap: false, only }; if (!redo[1].only.length) return { id: q.id, v, mode: n && !(S.q[q.id] && S.q[q.id].all) ? 'step' : 'whole', cap: false, only: null }; }
     let c = list('j', a).filter(q => q.lv > 1); for (const f of [c.filter(q => !held.has(q.id)), c.filter(q => !held.has(q.id) && !(cap && q.id === A.fail))]) if (f.length) c = f;
     const q = choose(S, c, rnd, 0.7), v = vOf(S, q.id, rnd), st = make(q.id, v).steps;
     return { id: q.id, v, mode: st && st.length && !(S.q[q.id] && S.q[q.id].all) ? 'step' : 'whole', cap, only: null };
@@ -150,5 +159,5 @@ const Core = (() => {
   const bossOpen = (S, r) => { const p = REGIONS[r].areas.filter(open); return p.length > 0 && bossesOf(r).length > 0 && p.filter(a => S.areas[a].own).length * 2 >= p.length; };
   const pickB = (S, rnd, r) => { const l = bossesOf(r).map(q => [S.q[q.id] ? S.q[q.id].day * 10 + S.q[q.id].n : 0, rnd(), q]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); return l.length ? { id: l[0][2].id, v: vOf(S, l[0][2].id, rnd) } : null; };
 
-  return { INT, dayOf, replay, statusOf, rankOf, pickS, pickJ, pickTest, pickB, bossOpen, bossesOf, mergeEv, open, list, kiso, graceOf, targets };
+  return { INT, dayOf, replay, statusOf, rankOf, pickS, pickJ, pickTest, pickB, bossOpen, bossesOf, mergeEv, open, list, kiso, graceOf, targets, aimJ };
 })();

@@ -58,6 +58,15 @@ const tests = {
     assert.equal(Core.pickJ(at(e, 7), Math.random).id, A + '-j3'); assert.ok(!at([...e, ev(7, J(A + '-j3', [1, 1, 1], 0, 1, 0))], 7).redo[A + '-j3']);
   },
   '通しで間違えた直後の見直しで全部合っても、翌日にもう一度出る'() { const q = A + '-j1', e = [ev(0, J(q, [0], 0, 1, 0)), ev(0, { ...J(q, [1, 1, 1], 0, 1, 0), only: [0, 1, 2] })]; assert.ok(at(e, 0).redo[q]); assert.equal(Core.pickJ(at(e, 1), Math.random).id, q); },
+  '同じ所ばかり出ない: 1局で同じ領地は3問まで、今日の問題は今日は出さない'() {
+    for (let k = 0; k < 20; k++) { const e = [], seen = new Set(); for (let g = 0; g < 6; g++) { const by = {}; for (const c of Core.pickS(at(e, 0), Math.random)) { const a = BANK.items[c.id].a; by[a] = (by[a] || 0) + 1; assert.ok(!seen.has(c.id), '今日2回目: ' + c.id); seen.add(c.id); e.push(ev(0, S(c.id, k % 2), 60 + e.length)); } assert.ok(Math.max(...Object.values(by)) <= 3, JSON.stringify(by)); } }
+    const q = Core.pickJ(at([ev(0, J(A + '-j1', [1, 1, 1], 0, 1, 0))], 0), Math.random), a0 = Core.targets(at([], 0), true)[0], r = Core.pickJ(at([ev(0, J(a0 + '-j1', [1, 1, 1], 0, 1, 0))], 0), Math.random); assert.ok(q); assert.notEqual(BANK.items[r.id].a, a0, '今日じっくりを解いた領地の次は、別の領地');
+  },
+  '占領に失敗した日は別の領地へ。領地を選べばすぐ挑み直せて、翌日はまた挑戦になる'() {
+    const full = []; for (let d = 0; d < 9; d++) for (let i = 1; i < 10; i++) full.push(ev(d, S(`${A}-s${i}`, 1), i)); const f = [...full, ev(9, J(A + '-j1', [0, 0, 0], 0, 1, 1))];
+    assert.equal(Core.aimJ(at(full, 9)).a, A); assert.equal(Core.aimJ(at(full, 9)).cap, true);
+    assert.notEqual(Core.aimJ(at(f, 9)).a, A); assert.equal(Core.pickJ(at(f, 9), Math.random, A).cap, true); const n = Core.aimJ(at(f, 10)); assert.equal(n.a, A); assert.equal(n.cap, true);
+  },
   '持ち帰り中の題は、じっくりに出ない'() { const q = A + '-j1', e = [ev(0, J(q, [1, 0, 1], 0, 1, 0)), ev(1, { y: 'k', q, v: 0, ses: {} })]; for (let n = 0; n < 60; n++) assert.notEqual(Core.pickJ(at(e, 1), Math.random, A).id, q); },
   '「わからない」は不正解より下がらず、ヒントつきの正解は伸びが小さい'() {
     const th = (r, h = 0) => at([ev(0, S(A + '-s5', r, h))], 0).areas[A].th, z = at([], 0).areas[A].th;
